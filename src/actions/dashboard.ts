@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { getSheetData, batchGet } from "@/lib/google/sheets";
 import {
   parseBLRows,
@@ -8,10 +9,11 @@ import {
   buildStatusMap,
   buildIncomeByProject,
   autoMatchWithIncome,
-  type BLRow,
-  type DerivedInstallment,
-  type DerivedProject,
 } from "@/lib/bl-parser";
+import {
+  buildRevenueRecognitionData,
+  extendRevenueRecognitionRangeToData,
+} from "@/lib/revenue-recognition";
 import type {
   KpiData,
   MonthlyTrend,
@@ -21,6 +23,8 @@ import type {
   ExpenseByCategory,
   ExpenseAnomaly,
   NetCashOutlook,
+  RevenueRecognitionData,
+  RevenueRecognitionPoint,
 } from "@/types";
 
 // ===== Date Range =====
@@ -102,7 +106,8 @@ function parseThaiDate(dateStr: string): Date | null {
   // Handle Thai format: "15/1/2026" or "15/01/2026" or "1/4/68" (Buddhist Era short)
   const parts = trimmed.split("/");
   if (parts.length === 3) {
-    let [day, month, year] = parts.map(Number);
+    const [day, month, rawYear] = parts.map(Number);
+    let year = rawYear;
     if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
     // Handle Buddhist Era (พ.ศ.) — years > 2400 are likely BE
     if (year > 2400) year -= 543;
@@ -115,7 +120,7 @@ function parseThaiDate(dateStr: string): Date | null {
   // Handle English month name: "1 December 25" or "18 January 2026"
   const enMatch = trimmed.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{2,4})$/);
   if (enMatch) {
-    let day = Number(enMatch[1]);
+    const day = Number(enMatch[1]);
     const month = EN_MONTHS[enMatch[2].toLowerCase()];
     let year = Number(enMatch[3]);
     if (!month) return null;
@@ -147,12 +152,13 @@ function parseNumber(val: string | undefined): number {
 
 // ===== Data Fetching =====
 
-async function getAllData() {
+const getAllData = cache(async () => {
   const data = await batchGet([
     "Income!A2:T",
     "Expenses!A2:F",
     "BL_Master!A2:P",
     "BL_Installment_Status!A2:I",
+    "QT_Master!A2:M",
     "Cash_Balance!A2:C",
     "Budget!A2:D",
     "Fixed_Costs!A2:C",
@@ -179,12 +185,13 @@ async function getAllData() {
     blRows,
     blInstallments,
     blProjects,
+    qtMaster: data["QT_Master!A2:M"] || [],
     cashBalance: data["Cash_Balance!A2:C"] || [],
     budget: data["Budget!A2:D"] || [],
     fixedCosts: data["Fixed_Costs!A2:C"] || [],
     boundary: detectDataBoundary(expenses, income),
   };
-}
+});
 
 // ===== 1. KPI Data =====
 
@@ -569,6 +576,32 @@ export async function getCashForecast(range?: DateRange): Promise<CashForecast[]
   return forecast;
 }
 
+// ===== 5b. Revenue Recognition =====
+
+export async function getRevenueRecognition(
+  range?: DateRange
+): Promise<RevenueRecognitionPoint[]> {
+  const data = await getRevenueRecognitionData(range);
+  return data.points;
+}
+
+export async function getRevenueRecognitionData(
+  range?: DateRange
+): Promise<RevenueRecognitionData> {
+  const [data, rules] = await Promise.all([
+    getAllData(),
+    getSheetData("Revenue_Recognition_Rules", "A2:F").catch(() => [] as string[][]),
+  ]);
+
+  const r = extendRevenueRecognitionRangeToData(
+    data.qtMaster,
+    rules,
+    range || data.boundary.ytd,
+    data.fixedCosts
+  );
+  return buildRevenueRecognitionData(data.qtMaster, rules, r, data.fixedCosts);
+}
+
 // ===== 6. Expense by Category =====
 
 export async function getExpenseByCategory(range?: DateRange): Promise<ExpenseByCategory[]> {
@@ -819,15 +852,40 @@ export async function getNetCashOutlook(): Promise<NetCashOutlook[]> {
     months.push(getMonthKey(d));
   }
 
-  // Aggregate pending BL installment inflows per month
+  // Aggregate pending BL installment inflows per month.
+  // The cash outlook is project-level: multiple BL rows for the same project/month
+  // represent duplicate sources for the same collection and should count once.
   const inflowByMonth: Record<string, number> = {};
+  const inflowItemsByMonth: Record<string, NetCashOutlook["inflowItems"]> = {};
+  const inflowItemMapsByMonth: Record<string, Map<string, NetCashOutlook["inflowItems"][number]>> = {};
   for (const key of months) inflowByMonth[key] = 0;
+  for (const key of months) inflowItemsByMonth[key] = [];
+  for (const key of months) inflowItemMapsByMonth[key] = new Map();
 
   for (const inst of blInstallments) {
     if (inst.status === "Paid") continue;
     const key = getMonthKey(inst.dueDate);
     if (key in inflowByMonth) {
-      inflowByMonth[key] += inst.amountDue;
+      const projectKey = inst.projectName.trim().toLowerCase();
+      const existing = inflowItemMapsByMonth[key].get(projectKey);
+      const item = {
+        projectName: inst.projectName,
+        clientName: inst.clientName,
+        blNumber: inst.blNumber,
+        installmentNo: inst.installmentNo,
+        totalInstallments: inst.totalInstallments,
+        amount: inst.amountDue,
+        dueDateISO: inst.dueDate.toISOString(),
+      };
+
+      if (!existing) {
+        inflowItemMapsByMonth[key].set(projectKey, item);
+        inflowItemsByMonth[key].push(item);
+        inflowByMonth[key] += item.amount;
+      } else if (item.amount > existing.amount) {
+        inflowByMonth[key] += item.amount - existing.amount;
+        Object.assign(existing, item);
+      }
     }
   }
 
@@ -835,18 +893,25 @@ export async function getNetCashOutlook(): Promise<NetCashOutlook[]> {
   // Columns: A=Month(YYYY-MM), B=Category, C=Amount
   // If Month is blank → recurring every month
   const fixedByMonth: Record<string, number> = {};
+  const fixedItemsByMonth: Record<string, NetCashOutlook["fixedCostItems"]> = {};
   for (const key of months) fixedByMonth[key] = 0;
+  for (const key of months) fixedItemsByMonth[key] = [];
 
   for (const row of fixedCosts) {
     const monthKey = (row[0] || "").trim();
+    const category = (row[1] || "Fixed Cost").trim();
     const amount = parseNumber(row[2]);
     if (!amount) continue;
 
     if (!monthKey) {
       // Recurring — apply to all 6 months
-      for (const key of months) fixedByMonth[key] += amount;
+      for (const key of months) {
+        fixedByMonth[key] += amount;
+        fixedItemsByMonth[key].push({ category, amount, recurring: true });
+      }
     } else if (monthKey in fixedByMonth) {
       fixedByMonth[monthKey] += amount;
+      fixedItemsByMonth[monthKey].push({ category, amount, recurring: false });
     }
   }
 
@@ -856,6 +921,13 @@ export async function getNetCashOutlook(): Promise<NetCashOutlook[]> {
     inflow: inflowByMonth[key],
     fixedCost: fixedByMonth[key],
     net: inflowByMonth[key] - fixedByMonth[key],
+    inflowItems: inflowItemsByMonth[key].sort((a, b) => {
+      if (b.amount !== a.amount) return b.amount - a.amount;
+      return a.projectName.localeCompare(b.projectName);
+    }),
+    fixedCostItems: fixedItemsByMonth[key].sort((a, b) => {
+      if (b.amount !== a.amount) return b.amount - a.amount;
+      return a.category.localeCompare(b.category);
+    }),
   }));
 }
-

@@ -69,7 +69,8 @@ function parseThaiSlashDate(dateStr: string): Date | null {
   // Thai format: "dd/mm/yyyy"
   const parts = trimmed.split("/");
   if (parts.length === 3) {
-    let [day, month, year] = parts.map(Number);
+    const [day, month, rawYear] = parts.map(Number);
+    let year = rawYear;
     if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
     if (year > 2400) year -= 543; // Buddhist Era
     if (year < 100) year += 2000; // 2-digit year

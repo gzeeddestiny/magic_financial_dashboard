@@ -1,15 +1,15 @@
 "use client";
 
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CashForecast } from "@/types";
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload) return null;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{label}</p>
-      {payload.map((p: any, i: number) => (
+      {payload.map((p, i) => (
         <p key={i} className="text-sm leading-relaxed" style={{ color: p.color }}>
           {p.name}: ฿{p.value?.toLocaleString()}
         </p>

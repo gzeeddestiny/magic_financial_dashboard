@@ -10,6 +10,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
   ComposedChart,
+  type TooltipContentProps,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MonthlyTrend } from "@/types";
@@ -33,23 +34,26 @@ const SERIES: { key: SeriesKey; label: string; color: string }[] = [
 
 // ─── Tooltip ───
 
-function ChartTooltip({ active, payload, label }: any) {
+function ChartTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-border bg-popover/95 px-4 py-3 shadow-xl backdrop-blur-sm">
       <p className="text-sm font-semibold text-foreground mb-2">{label}</p>
       <div className="space-y-1.5">
-        {payload.map((p: any) => (
-          <div key={p.dataKey} className="flex items-center justify-between gap-8">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
-              <span className="text-xs text-muted-foreground">{p.name}</span>
+        {payload.map((p) => {
+          const value = typeof p.value === "number" ? p.value : Number(p.value) || 0;
+          return (
+            <div key={String(p.dataKey ?? p.name)} className="flex items-center justify-between gap-8">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
+                <span className="text-xs text-muted-foreground">{p.name}</span>
+              </div>
+              <span className="text-sm font-semibold tabular-nums" style={{ color: p.color }}>
+                ฿{Math.abs(value).toLocaleString()}
+              </span>
             </div>
-            <span className="text-sm font-semibold tabular-nums" style={{ color: p.color }}>
-              ฿{Math.abs(p.value)?.toLocaleString()}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -63,7 +67,8 @@ export function RevenueExpenseTrend({ data }: { data: MonthlyTrend[] }) {
   const toggle = (key: SeriesKey) => {
     setHidden((prev) => {
       const next = new Set(prev);
-      next.has(key) ? next.delete(key) : next.add(key);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };

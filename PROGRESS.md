@@ -63,6 +63,8 @@
 | Chart Component | File | Type |
 |----------------|------|------|
 | Revenue vs Expense Trend | `charts/revenue-expense-trend.tsx` | ComposedChart (Bar สุทธิ + Area รายรับ/รายจ่าย) |
+| Revenue Recognition | `charts/revenue-recognition.tsx` | ComposedChart (always-on revenue vs Fixed_Costs by service month) |
+| Revenue Recognition Breakdown | `charts/revenue-recognition-breakdown.tsx` | Project-level table for recognized revenue contribution |
 | Project Ranking | `charts/project-ranking.tsx` | Card list (Top/Bottom 5) |
 | Project Margin | `charts/project-margin.tsx` | Horizontal BarChart |
 | Project Table | `charts/project-table.tsx` | Sortable Table |
@@ -87,6 +89,7 @@
   - `Projects` — derived tab จาก BL_Master (สร้างอัตโนมัติด้วย `syncProjectsToSheet()`)
   - `QT_Master` (A-M) — ใบเสนอราคา (Quotation) 13 columns: ลำดับที่, เลขที่เอกสาร, วัน/เดือน/ปี, ชื่อลูกค้า, ชื่อโปรเจ็ค, เลขผู้เสียภาษี, สำนักงานใหญ่/สาขา, มูลค่า, ภาษีมูลค่าเพิ่ม, ยอดรวมสุทธิ, เอกสารอ้างอิงในระบบ, เลขที่อ้างอิง, สถานะ
   - `Project_Master` — derived tab จาก QT_Master (QUERY formula อัตโนมัติ, ตัดซ้ำ + ตัดสถานะ "ไม่อนุมัติ" ออก) — ใช้เป็น dropdown สำหรับ Expenses + P&L per project
+  - `Revenue_Recognition_Rules` — optional override สำหรับ Revenue Recognition chart (Project_Name, Recognition_Type, Start_Month, End_Month, Recognition_Amount deprecated, Notes)
 - **Legacy tabs (ไม่ใช้แล้ว):** ~~Projects_Master~~, ~~Invoice_Installments~~ → แทนที่ด้วย BL_Master
 - **Seeder script:** `fix-sheets.mjs` (run `node fix-sheets.mjs` to re-seed Income/Expenses/Budget)
 

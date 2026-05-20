@@ -1,7 +1,17 @@
-import { getCashFlowKpis, getArAging, getCashForecast, getNetCashOutlook, getArInstallments, type DateRange } from "@/actions/dashboard";
+import {
+  getCashFlowKpis,
+  getArAging,
+  getCashForecast,
+  getRevenueRecognitionData,
+  getNetCashOutlook,
+  getArInstallments,
+  type DateRange,
+} from "@/actions/dashboard";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { ArAgingChart } from "@/components/charts/ar-aging";
 import { CashForecastChart } from "@/components/charts/cash-forecast";
+import { RevenueRecognitionChart } from "@/components/charts/revenue-recognition";
+import { RevenueRecognitionBreakdownTable } from "@/components/charts/revenue-recognition-breakdown";
 import { NetCashOutlookChart } from "@/components/charts/net-cash-outlook";
 import { ArInstallmentTable } from "@/components/dashboard/ar-installment-table";
 import { formatCurrency } from "@/lib/format";
@@ -16,10 +26,11 @@ export default async function CashFlowPage({
   const range: DateRange | undefined =
     sp.from && sp.to ? { from: sp.from, to: sp.to } : undefined;
 
-  const [kpis, arAging, cashForecast, netCashOutlook, arInstallments] = await Promise.all([
+  const [kpis, arAging, cashForecast, revenueRecognition, netCashOutlook, arInstallments] = await Promise.all([
     getCashFlowKpis(range),
     getArAging(range),
     getCashForecast(range),
+    getRevenueRecognitionData(range),
     getNetCashOutlook(),
     getArInstallments(),
   ]);
@@ -75,6 +86,10 @@ export default async function CashFlowPage({
         <ArAgingChart data={arAging} />
         <CashForecastChart data={cashForecast} />
       </div>
+
+      {/* Revenue Recognition */}
+      <RevenueRecognitionChart data={revenueRecognition.points} />
+      <RevenueRecognitionBreakdownTable data={revenueRecognition.breakdown} />
 
       {/* Net Cash Outlook */}
       <NetCashOutlookChart data={netCashOutlook} />

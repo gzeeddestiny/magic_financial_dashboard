@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ArAgingBucket } from "@/types";
 
@@ -11,9 +11,9 @@ const bucketColors: Record<string, string> = {
   ">90 วัน": "oklch(0.65 0.2 25)",
 };
 
-const CustomTooltip = ({ active, payload }: any) => {
+const CustomTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload?.[0]) return null;
-  const d = payload[0].payload;
+  const d = payload[0].payload as ArAgingBucket;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{d.bucket}</p>

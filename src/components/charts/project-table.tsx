@@ -10,6 +10,30 @@ import { ArrowUpDown } from "lucide-react";
 
 type SortKey = "projectName" | "contractValue" | "billedAmount" | "directCosts" | "marginPercent";
 
+function SortHeader({
+  label,
+  columnKey,
+  sortKey,
+  onSort,
+}: {
+  label: string;
+  columnKey: SortKey;
+  sortKey: SortKey;
+  onSort: (key: SortKey) => void;
+}) {
+  return (
+    <TableHead
+      className="cursor-pointer hover:text-foreground transition-colors whitespace-nowrap"
+      onClick={() => onSort(columnKey)}
+    >
+      <span className="inline-flex items-center gap-1">
+        {label}
+        <ArrowUpDown className={cn("h-3 w-3", sortKey === columnKey ? "text-primary" : "text-muted-foreground/40")} />
+      </span>
+    </TableHead>
+  );
+}
+
 export function ProjectTable({ data }: { data: ProjectProfitability[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("marginPercent");
   const [sortAsc, setSortAsc] = useState(false);
@@ -24,18 +48,6 @@ export function ProjectTable({ data }: { data: ProjectProfitability[] }) {
     else { setSortKey(key); setSortAsc(false); }
   };
 
-  const SortHeader = ({ label, k }: { label: string; k: SortKey }) => (
-    <TableHead
-      className="cursor-pointer hover:text-foreground transition-colors whitespace-nowrap"
-      onClick={() => toggleSort(k)}
-    >
-      <span className="inline-flex items-center gap-1">
-        {label}
-        <ArrowUpDown className={cn("h-3 w-3", sortKey === k ? "text-primary" : "text-muted-foreground/40")} />
-      </span>
-    </TableHead>
-  );
-
   return (
     <Card className="glass-card">
       <CardHeader>
@@ -49,10 +61,10 @@ export function ProjectTable({ data }: { data: ProjectProfitability[] }) {
               <TableRow className="border-border/50 hover:bg-transparent">
                 <TableHead>โปรเจกต์</TableHead>
                 <TableHead>ลูกค้า</TableHead>
-                <SortHeader label="สัญญา" k="contractValue" />
-                <SortHeader label="วางบิล" k="billedAmount" />
-                <SortHeader label="ต้นทุน" k="directCosts" />
-                <SortHeader label="Margin" k="marginPercent" />
+                <SortHeader label="สัญญา" columnKey="contractValue" sortKey={sortKey} onSort={toggleSort} />
+                <SortHeader label="วางบิล" columnKey="billedAmount" sortKey={sortKey} onSort={toggleSort} />
+                <SortHeader label="ต้นทุน" columnKey="directCosts" sortKey={sortKey} onSort={toggleSort} />
+                <SortHeader label="Margin" columnKey="marginPercent" sortKey={sortKey} onSort={toggleSort} />
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>

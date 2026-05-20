@@ -192,7 +192,7 @@ export function ArInstallmentTable({ data }: ArTableProps) {
 
       {/* Footer note */}
       <div className="px-5 py-3 border-t border-border text-xs text-muted-foreground">
-        กดปุ่ม "แจ้งทีม" → สร้าง Google Task + ส่ง Calendar invite (email) ไปยังทีมที่เกี่ยวข้อง
+        กดปุ่ม &quot;แจ้งทีม&quot; → สร้าง Google Task + ส่ง Calendar invite (email) ไปยังทีมที่เกี่ยวข้อง
       </div>
     </div>
   );

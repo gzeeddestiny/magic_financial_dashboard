@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ExpenseByCategory } from "@/types";
 
@@ -15,9 +15,9 @@ const COLORS = [
   "oklch(0.5 0.08 285)",  // muted purple
 ];
 
-const CustomTooltip = ({ active, payload }: any) => {
+const CustomTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload?.[0]) return null;
-  const d = payload[0].payload;
+  const d = payload[0].payload as ExpenseByCategory;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{d.category}</p>

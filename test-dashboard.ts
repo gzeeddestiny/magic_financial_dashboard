@@ -58,7 +58,8 @@ function parseThaiDate(dateStr: string): Date | null {
   }
   const parts = trimmed.split("/");
   if (parts.length === 3) {
-    let [day, month, year] = parts.map(Number);
+    const [day, month, rawYear] = parts.map(Number);
+    let year = rawYear;
     if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
     if (year > 2400) year -= 543;
     if (year < 100) year += 2000;
@@ -539,7 +540,7 @@ async function test_2_3_runningVsClosed() {
 
   // Find a "running" project (has Pending installments, ideally just 1)
   let testProject = "";
-  let pendingRows: { sheetRow: number; blNumber: string; installmentNo: number }[] = [];
+  const pendingRows: { sheetRow: number; blNumber: string; installmentNo: number }[] = [];
 
   // Read BL_Installment_Status to find row numbers
   const statusData = await getSheetData("BL_Installment_Status", "A2:I");
