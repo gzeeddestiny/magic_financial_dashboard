@@ -1,6 +1,6 @@
 # Release status
 
-อัปเดต 2026-07-29 (Asia/Bangkok)
+อัปเดต 2026-07-30 (Asia/Bangkok)
 
 ## คำตัดสิน
 
@@ -22,18 +22,32 @@ Acceptance test ของทะเบียนกลางบน Staging ผ่�
 - Cron ตรวจ `Authorization: Bearer CRON_SECRET`
 - มี `Notification_Log`, `Notification_Recipients`, `Expense_Event_Log` contract และคำสั่ง bootstrap แบบไม่เขียนทับข้อมูลเดิม
 - มี n8n inactive scaffold ที่ตรวจ Google Chat OIDC และ fail closed
+- เปลี่ยน OCR เป็น OpenRouter และกำหนดโมเดลผ่าน `OPENROUTER_MODEL`
+- เตรียม `.env.production.local` แบบไม่เข้า Git พร้อม Drive/Calendar ID และสร้าง Production secrets ในเครื่องแล้ว
+- อัปเดต Next.js เป็น 16.2.12 และ NextAuth เป็น 4.24.15 เพื่อตัดช่องโหว่ระดับ critical ที่แก้ได้โดยไม่เปลี่ยนสถาปัตยกรรม
 - `npm test` รวม expense, finance, accounting, readiness และ notification tests
 - `npm run audit:data -- --strict` และ `npm run audit:accounting -- --strict` เป็น release gate
+
+## External rollout ล่าสุด
+
+- Push Release Candidate แล้วที่ branch `release/accounting-dashboard-20260730`; ยังไม่รวมเข้า `main`
+- Vercel ที่ล็อกอินอยู่เชื่อมเฉพาะ GitHub namespace `alphabcap` แต่ repository อยู่ `gzeeddestiny` จึงหยุดก่อนสร้าง clone/repository ซ้ำ
+- n8n รุ่น 2.23.3 รองรับ Project เฉพาะ Enterprise ใน instance นี้ จึงนำเข้า `MAGIC - Google Chat Expense Intake (INACTIVE SCAFFOLD)` ไว้ใน Personal ตามแผนสำรอง
+- Workflow n8n ยังไม่ Published และยังไม่ผูก credential หรือแตะข้อมูลจริง
+- Production dependency audit ไม่มี critical แล้ว; ยังมี advisory ของ PostCSS ที่ฝังมากับ Next.js และยังไม่มี safe fix จาก npm โดยไม่ downgrade framework
 
 ## Blocker ที่เจ้าของระบบ/ฝ่ายบัญชีต้องทำ
 
 1. แก้ Data Health ตาม `FINANCIAL_RECONCILIATION.md` จนไม่มี critical issue และเพิ่ม Cash Balance ล่าสุด
-2. ใส่ `GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID` แล้วแชร์ root แบบ restricted เฉพาะทีมบัญชีและ service account
-3. ตั้ง Production Login: Google OAuth client/secret, NextAuth secret/URL, `ALLOWED_EMAILS`, `FINANCE_EMAILS` และ `ACCOUNTANT_EMAILS`
-4. ตั้ง Calendar ID, `REMINDER_EMAILS`, `CRON_SECRET`, เปิด Chat app และลงทะเบียน space ของผู้รับทุกคน
-5. คง Google Chat expense workflow เป็น inactive จน staging ผ่าน; หากเปิดต้องเขียน A:G และทะเบียนกลางด้วย contract เดียวกับ Dashboard
-6. ให้ Finance ตรวจทะเบียนกลางที่ migration สร้าง และให้สำนักงานบัญชียืนยัน WHT/VAT/วันภาษีพร้อมหลักฐานจริง
-7. Acceptance logic ของทะเบียนกลางผ่านแล้ว แต่ยังต้องทดสอบ Drive upload, Google Chat, Calendar และ Production Login หลังใส่ credential
+2. แชร์ Drive root `1d7qnCULfRu_19kX0cEj8V2NVtNa1IJe3` ให้ `gzeed-service-acc-magic@strong-surfer-463907-k7.iam.gserviceaccount.com` เป็น Editor; การตรวจล่าสุดยังได้ 404
+3. แชร์ Calendar ที่กำหนดให้ service account เดียวกันด้วยสิทธิ์ Make changes to events; การตรวจล่าสุดยังได้ 404
+4. เชื่อม GitHub namespace `gzeeddestiny` กับ Vercel แล้ว Import repository เดิม ห้ามใช้คำสั่ง Clone ไปสร้าง repository ใหม่
+5. ตั้ง Production Login: Google OAuth client/secret, NextAuth secret/URL, `ALLOWED_EMAILS`, `FINANCE_EMAILS` และ `ACCOUNTANT_EMAILS`
+6. ใส่ OpenRouter API key และคัดอีเมลบุคคลจากสิทธิ์ Drive ลง `REMINDER_EMAILS`
+7. ตั้ง `CRON_SECRET`, เปิด Chat app และลงทะเบียน space ของผู้รับทุกคน
+8. คง Google Chat expense workflow เป็น inactive จน staging ผ่าน; หากเปิดต้องเขียน A:G และทะเบียนกลางด้วย contract เดียวกับ Dashboard
+9. ให้ Finance ตรวจทะเบียนกลางที่ migration สร้าง และให้สำนักงานบัญชียืนยัน WHT/VAT/วันภาษีพร้อมหลักฐานจริง
+10. Acceptance logic ของทะเบียนกลางผ่านแล้ว แต่ยังต้องทดสอบ Drive upload, Google Chat, Calendar, OpenRouter และ Production Login หลังใส่ credential
 
 ## Release gate
 
