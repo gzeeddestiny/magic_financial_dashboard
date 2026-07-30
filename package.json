@@ -21,7 +21,7 @@
     "acceptance:accounting:staging": "node --env-file-if-exists=.env.local --import tsx scripts/acceptance-accounting-staging.ts",
     "validate:n8n": "node --import tsx scripts/validate-n8n-workflow.ts",
     "preflight": "node --env-file-if-exists=.env.local --import tsx scripts/preflight.ts",
-    "preflight:prod": "node --env-file-if-exists=.env.local --import tsx scripts/preflight.ts --prod",
+    "preflight:prod": "node --env-file-if-exists=.env.production.local --import tsx scripts/preflight.ts --prod",
     "release:check": "npm test && npm run validate:n8n && npm run lint && npm run build && npm run audit:data -- --strict && npm run audit:accounting -- --strict && npm run preflight:prod"
   },
   "dependencies": {

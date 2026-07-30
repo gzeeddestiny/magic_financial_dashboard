@@ -6,7 +6,8 @@ import { ACCOUNTING_TAB_HEADERS } from "../src/lib/accounting-data";
 
 const EXPECTED_SPREADSHEET_ID = process.env.EXPECTED_GOOGLE_SPREADSHEET_ID || "1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI";
 const EXPECTED_EXPENSE_HEADERS = ["วันที่", "โปรเจค", "หมวดหมู่", "จำนวนเงิน", "รายละเอียด", "รูปสลิป", "Expense_ID"];
-const PRODUCTION_KEYS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "NEXTAUTH_SECRET", "NEXTAUTH_URL", "ALLOWED_EMAILS", "FINANCE_EMAILS", "ACCOUNTANT_EMAILS", "GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID"];
+const GOOGLE_AUTH_KEYS = ["GOOGLE_SERVICE_ACCOUNT_EMAIL", "GOOGLE_PRIVATE_KEY"];
+const PRODUCTION_KEYS = [...GOOGLE_AUTH_KEYS, "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "NEXTAUTH_SECRET", "NEXTAUTH_URL", "ALLOWED_EMAILS", "FINANCE_EMAILS", "ACCOUNTANT_EMAILS", "GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID"];
 const SYSTEM_HEADERS = {
   Notification_Log: ["Notification_Key", "Reference_Type", "Reference_Key", "Recipient_Email", "Channel", "Status", "External_ID", "Attempted_At", "Error"],
   Notification_Recipients: ["Email", "Chat_Space", "Active"],
@@ -21,6 +22,16 @@ async function main() {
   if (process.env.GOOGLE_SPREADSHEET_ID !== EXPECTED_SPREADSHEET_ID) errors.push("GOOGLE_SPREADSHEET_ID ไม่ใช่ Spreadsheet หลัก");
   if (production) {
     for (const key of PRODUCTION_KEYS) if (!process.env[key]?.trim()) errors.push(`ยังไม่ได้ตั้งค่า ${key}`);
+    if (GOOGLE_AUTH_KEYS.some((key) => !process.env[key]?.trim())) {
+      const readiness = buildSystemReadiness();
+      for (const [name, value] of Object.entries(readiness)) {
+        if (value.status === "READY") continue;
+        errors.push(`${name}: ${value.status} — ${value.message}${value.missing.length ? ` (${value.missing.join(", ")})` : ""}`);
+      }
+      for (const error of errors) console.error(`✗ ${error}`);
+      process.exitCode = 1;
+      return;
+    }
   }
 
   const [expenseRows, projectRows] = await Promise.all([
