@@ -9,7 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { getDataPeriodInfo, type PeriodInfo } from "@/actions/dashboard";
+import { getDataPeriodInfo } from "@/actions/dashboard";
+import type { PeriodInfo } from "@/lib/financial";
 
 // ─── Thai month labels ───
 

@@ -4,7 +4,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/spreadsheets",
   "https://www.googleapis.com/auth/drive",
   "https://www.googleapis.com/auth/calendar",
-  "https://www.googleapis.com/auth/tasks",
+  "https://www.googleapis.com/auth/chat.bot",
 ];
 
 let authClient: InstanceType<typeof google.auth.JWT> | null = null;

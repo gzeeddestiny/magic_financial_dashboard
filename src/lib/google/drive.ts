@@ -2,7 +2,18 @@ import { google } from "googleapis";
 import { Readable } from "stream";
 import { getAuthClient } from "./auth";
 
-const ROOT_FOLDER_ID = process.env.GOOGLE_DRIVE_FOLDER_ID!;
+const ACCOUNTING_ROOT_FOLDER_ID = process.env.GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID!;
+
+export interface UploadedDriveFile {
+  fileId: string;
+  url: string;
+}
+
+export interface DownloadedDriveFile {
+  buffer: Buffer;
+  mimeType: string;
+  fileName: string;
+}
 
 function getDriveClient() {
   return google.drive({ version: "v3", auth: getAuthClient() });
@@ -35,47 +46,89 @@ async function findOrCreateFolder(
   return created.data.id!;
 }
 
-export async function uploadSlipImage(
+function safeSegment(value: string) {
+  return value.replaceAll(/[\\/:*?"<>|]/g, "-").trim().slice(0, 100) || "Unsorted";
+}
+
+async function isInsideAccountingRoot(fileId: string) {
+  if (!ACCOUNTING_ROOT_FOLDER_ID) return false;
+  const drive = getDriveClient();
+  let current = fileId;
+  for (let depth = 0; depth < 12; depth += 1) {
+    if (current === ACCOUNTING_ROOT_FOLDER_ID) return true;
+    const response = await drive.files.get({ fileId: current, fields: "parents,trashed" });
+    if (response.data.trashed) return false;
+    const parent = response.data.parents?.[0];
+    if (!parent) return false;
+    current = parent;
+  }
+  return false;
+}
+
+export async function uploadAccountingDocument(
   fileBuffer: Buffer,
   mimeType: string,
   fileName: string,
-  date: Date
-): Promise<string> {
-  const drive = getDriveClient();
-
-  const yyyy = date.getFullYear().toString();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-
-  // Create nested folder: Expenses/YYYY/MM/DD
-  const yearFolder = await findOrCreateFolder(ROOT_FOLDER_ID, yyyy);
-  const monthFolder = await findOrCreateFolder(yearFolder, mm);
-  const dayFolder = await findOrCreateFolder(monthFolder, dd);
+  folders: string[],
+): Promise<UploadedDriveFile> {
+  if (!ACCOUNTING_ROOT_FOLDER_ID) throw new Error("ยังไม่ได้ตั้งค่า GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID");
+  let parentId = ACCOUNTING_ROOT_FOLDER_ID;
+  for (const folder of folders) parentId = await findOrCreateFolder(parentId, safeSegment(folder));
 
   const stream = new Readable();
   stream.push(fileBuffer);
   stream.push(null);
-
-  const uploaded = await drive.files.create({
-    requestBody: {
-      name: fileName,
-      parents: [dayFolder],
-    },
-    media: {
-      mimeType,
-      body: stream,
-    },
-    fields: "id, webViewLink",
+  const uploaded = await getDriveClient().files.create({
+    requestBody: { name: safeSegment(fileName), parents: [parentId] },
+    media: { mimeType, body: stream },
+    fields: "id",
   });
+  if (!uploaded.data.id) throw new Error("Google Drive อัปโหลดไฟล์แล้วแต่ไม่คืน file ID");
+  return { fileId: uploaded.data.id, url: `/api/accounting/files/${uploaded.data.id}` };
+}
 
-  // Make the file viewable by anyone with the link
-  await drive.permissions.create({
-    fileId: uploaded.data.id!,
-    requestBody: {
-      role: "reader",
-      type: "anyone",
-    },
+export async function uploadSlipImage(
+  fileBuffer: Buffer,
+  mimeType: string,
+  fileName: string,
+  date: Date,
+  accountingKey: string,
+): Promise<UploadedDriveFile> {
+  const yyyy = date.getUTCFullYear().toString();
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return uploadAccountingDocument(fileBuffer, mimeType, fileName, ["Accounting", yyyy, mm, "OUT", accountingKey]);
+}
+
+export async function deleteDriveFile(fileId: string): Promise<void> {
+  await getDriveClient().files.delete({ fileId });
+}
+
+export async function downloadAccountingDocument(fileId: string): Promise<DownloadedDriveFile> {
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(fileId) || !(await isInsideAccountingRoot(fileId))) {
+    throw new Error("ไม่พบเอกสารใน Accounting Drive");
+  }
+  const drive = getDriveClient();
+  const metadata = await drive.files.get({ fileId, fields: "name,mimeType,trashed" });
+  if (metadata.data.trashed) throw new Error("ไฟล์ถูกลบแล้ว");
+  const response = await drive.files.get({ fileId, alt: "media" }, { responseType: "arraybuffer" });
+  return {
+    buffer: Buffer.from(response.data as ArrayBuffer),
+    mimeType: metadata.data.mimeType || "application/octet-stream",
+    fileName: metadata.data.name || "document",
+  };
+}
+
+export async function inspectDriveRoot(folderId = ACCOUNTING_ROOT_FOLDER_ID) {
+  if (!folderId) throw new Error("ยังไม่ได้ตั้งค่า GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID");
+  const response = await getDriveClient().files.get({
+    fileId: folderId,
+    fields: "id,mimeType,capabilities(canAddChildren),permissions(type,role,emailAddress)",
   });
-
-  return uploaded.data.webViewLink!;
+  const permissions = response.data.permissions || [];
+  return {
+    isFolder: response.data.mimeType === "application/vnd.google-apps.folder",
+    canAddChildren: response.data.capabilities?.canAddChildren === true,
+    publiclyShared: permissions.some((permission) => permission.type === "anyone"),
+    memberEmails: permissions.map((permission) => permission.emailAddress?.toLowerCase()).filter((email): email is string => Boolean(email)),
+  };
 }

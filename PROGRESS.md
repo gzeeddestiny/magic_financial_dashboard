@@ -1,5 +1,7 @@
 # MAGIC Financial Dashboard — Progress Tracker
 
+> เอกสารนี้เป็นบันทึกย้อนหลังถึง 2026-04-29 ไม่ใช่สถานะ Release ปัจจุบัน กรุณาอ่าน `RELEASE_STATUS.md` ก่อน ข้อมูลไฟล์, endpoint และ integration บางส่วนด้านล่างถูกยกเลิกแล้ว
+
 > ไฟล์นี้สำหรับ AI ตัวอื่น (Claude Code, Cursor, etc.) อ่านเพื่อทำงานต่อ
 > อัพเดตล่าสุด: 2026-04-29 (Bangkok) — Light theme redesign + auth/cron/logging fixes
 
@@ -7,7 +9,7 @@
 
 ## 🎯 เป้าหมายของโปรเจกต์
 
-สร้าง **Financial Dashboard** สำหรับ Marketing Agency ให้ CEO/CFO ดูสถานะการเงินแบบ real-time ผ่าน Web App โดยใช้ **Google Sheets เป็น Database**, **Gemini AI อ่านสลิป**, และแสดงผลบน **Next.js Dashboard**
+สร้าง **Financial Dashboard** สำหรับ Marketing Agency ให้ CEO/CFO ดูสถานะการเงินแบบ real-time ผ่าน Web App โดยใช้ **Google Sheets เป็น Database**, **OpenRouter อ่านสลิป**, และแสดงผลบน **Next.js Dashboard**
 
 อ่าน `PROJECT_SPEC.md` สำหรับ spec ละเอียดทั้งหมด
 
@@ -21,9 +23,8 @@
 | Google Sheets API | `src/lib/google/sheets.ts` | CRUD: `getSheetData`, `batchGet`, `appendRow`, `updateCell`, `updateRow`, `writeSheet` |
 | Google Drive Upload | `src/lib/google/drive.ts` | อัพโหลดรูปสลิป แยกโฟลเดอร์ตามวัน |
 | Google Calendar | `src/lib/google/calendar.ts` | สร้าง event แจ้งเตือน + Meet link |
-| Google Tasks | `src/lib/google/tasks.ts` | สร้าง task เก็บเงิน |
-| Google Chat Webhook | `src/lib/google/chat.ts` | ส่ง Card V2 แจ้งเตือนเก็บเงินผ่าน Chat Space |
-| AI OCR (Gemini) | `src/lib/ai/ocr.ts` | อ่านสลิป → สกัดวันที่/จำนวนเงิน/หมวดหมู่ |
+| Google Calendar + Chat DM | `src/lib/reminders.ts` | สถานะปัจจุบันอยู่ใน `RELEASE_STATUS.md` |
+| AI OCR (OpenRouter) | `src/lib/ai/ocr.ts` | อ่านสลิป → สกัดวันที่/จำนวนเงิน/หมวดหมู่ |
 | OCR API Route | `src/app/api/ocr/route.ts` | POST endpoint สำหรับ OCR |
 | Submit Expense | `src/actions/expenses.ts` | อัพโหลดรูป + append ลง Sheet |
 | BL Parser | `src/lib/bl-parser.ts` | แกะ BL_Master → BLRow, DerivedInstallment, DerivedProject |
@@ -78,7 +79,7 @@
 - **Spreadsheet:** MAGIC ACCOUNTING (`1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI`)
 - **Active tabs:**
   - `Income` (A-T) — รายรับจาก FlowAccount จริง (20 columns) — ใช้ col L (มูลค่า) เป็น revenue
-  - `Expenses` (A-F) — รายจ่าย (107 rows, rebuilt Jan–Apr 2026 ยึดตามโปรเจกต์ BL_Master)
+  - `Expenses` (A-F) — รายจ่าย; Project contract ปัจจุบันใช้ `Project_Master` หรือ `ส่วนกลาง`
   - `BL_Master` (A-P) — ใบวางบิล/Billing (50 rows, 37 projects) ← **ใช้แทน Projects_Master + Invoice_Installments**
   - `BL_Installment_Status` (A-I) — track สถานะจ่ายรายงวด (9 columns: BL_Number, Installment_No, Status, Reminder_Sent, Last_Updated, Project_Name, Client_Name, Due_Date, Amount)
   - `Cash_Balance` (A-C) — ยอดเงินสดรายเดือน
@@ -213,13 +214,13 @@
 ### Installment Alert System (2026-04-10)
 | สิ่งที่ทำ | ไฟล์ | หมายเหตุ |
 |-----------|------|----------|
-| sendInstallmentReminder() | `src/actions/installments.ts` | Server action: กดปุ่ม → สร้าง Calendar event (due date) + Google Task + Chat notification |
+| sendInstallmentReminder() | `src/actions/installments.ts` | ปัจจุบันใช้ Calendar หนึ่ง event + Chat DM แยกผู้รับ พร้อม Notification Log |
 | Reminder button in AR table | `src/components/dashboard/ar-installment-table.tsx` | ปุ่ม "แจ้งทีม" ทุก row ที่ยังไม่ Paid — กดได้หลายรอบ แสดง "แจ้งแล้ว X ครั้ง" |
 | Calendar event (no attendees) | `src/lib/google/calendar.ts` | ลบ attendees ออก (Service Account ไม่มี Domain-Wide Delegation) — สร้าง event บน shared calendar ตาม due date แทน |
 | ลบ createImmediateReminderEvent() | `src/lib/google/calendar.ts` | ไม่ใช้แล้ว — เปลี่ยนเป็น event ตาม due date |
 | reminderSent in ArInstallmentRow | `src/actions/dashboard.ts` | เพิ่ม `reminderSent: boolean` ใน type + map จาก BL installments |
 | Auto-reminder cron (1 day before) | `src/app/api/cron/reminders/route.ts` | เปลี่ยนจาก 3 วันก่อน → **1 วันก่อน due date** — รัน 08:00 เวลาไทยทุกวัน |
-| Enable Google Tasks API | Google Cloud Console | ต้องเปิด Tasks API ใน project 1045469244294 ก่อนใช้งาน |
+| Google Tasks | — | ยกเลิกจาก Release ปัจจุบัน |
 
 #### Reminder Recipients (hardcoded)
 - `magic.agencyth@gmail.com`
@@ -229,9 +230,9 @@
 #### Alert Flow
 1. กดปุ่ม "แจ้งทีม" → `sendInstallmentReminder(blNumber, installmentNo)`
 2. สร้าง Calendar event วัน due date (09:00-09:30) บน shared calendar
-3. สร้าง Google Task ใน tasklist "แจ้งเก็บเงิน"
-4. ส่ง Chat notification (Card V2) ผ่าน Webhook
-5. Mark `Reminder_Sent=TRUE` ใน BL_Installment_Status Sheet
+3. เชิญทุกอีเมลใน Calendar event เดียว
+4. ส่ง Chat DM แยกผู้รับและบันทึก `Notification_Log`
+5. Mark `Reminder_Sent=TRUE` เมื่อทุกช่องทางสำเร็จ
 6. Toast แจ้งผลสำเร็จ/ล้มเหลว
 7. **กดซ้ำได้** — แสดง "แจ้งแล้ว X ครั้ง" ใต้ปุ่ม
 
@@ -376,16 +377,18 @@ npx tsx --env-file .env.local test-dashboard.ts
 GOOGLE_SERVICE_ACCOUNT_EMAIL=gzeed-service-acc-magic@strong-surfer-463907-k7.iam.gserviceaccount.com
 GOOGLE_PRIVATE_KEY=...
 GOOGLE_SPREADSHEET_ID=1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI
-GOOGLE_DRIVE_FOLDER_ID=...
+GOOGLE_ACCOUNTING_DRIVE_FOLDER_ID=...
+FINANCE_EMAILS=...
+ACCOUNTANT_EMAILS=...
 NEXTAUTH_SECRET=...
 NEXTAUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 GOOGLE_CALENDAR_ID=...
-GOOGLE_TASK_LIST_ID=...
 CRON_SECRET=...
-GOOGLE_GEMINI_API_KEY=...
-GOOGLE_CHAT_WEBHOOK_URL=...   # Google Chat Space Webhook URL (สำหรับแจ้งเตือนเก็บเงิน)
+OPENROUTER_API_KEY=...
+OPENROUTER_MODEL=google/gemini-2.5-flash
+GOOGLE_CHAT_DM_ENABLED=true
 ```
 
 ---
@@ -411,7 +414,7 @@ GOOGLE_CHAT_WEBHOOK_URL=...   # Google Chat Space Webhook URL (สำหรั�
 - [x] ~~**BL-Income auto-match**~~ — ✅ `buildIncomeByProject()` + `autoMatchWithIncome()` ใน bl-parser.ts → match BL กับ Income อัตโนมัติ
 - [x] ~~**ใส่ข้อมูลจริง Income**~~ — ✅ Income tab เป็น real data จาก FlowAccount แล้ว, column mapping อัพเดตแล้ว
 - [ ] **Production auth** — ลบ dev bypass ใน proxy.ts + ตั้ง Google OAuth redirect URI สำหรับ production domain
-- [ ] **Set `GOOGLE_CHAT_WEBHOOK_URL`** — ใส่ Webhook URL จาก Google Chat Space ใน `.env.local` + Vercel env
+- [ ] **Set Chat DM** — ตั้ง Chat app และ `Notification_Recipients` ตาม `SYSTEM_OPERATIONS_MANUAL_TH.md`
 - [x] ~~**Run `syncProjectsToSheet()`**~~ — ✅ สร้าง admin API: `POST /api/admin/sync-projects` (ใช้ x-cron-secret header)
 - [x] ~~**ลบ script files**~~ — ✅ ลบ 4 ไฟล์แล้ว
 
@@ -567,7 +570,7 @@ Plan file: `~/.claude/plans/swirling-hatching-wind.md`
 9. **base-ui (ไม่ใช่ Radix)** — ใช้ `render` prop ไม่ใช่ `asChild`, ห้ามซ้อน interactive elements ใน DropdownMenu
 10. **Period picker** — ใช้ URL search params `?from=YYYY-MM&to=YYYY-MM`, ทุก page ต้อง pass ให้ server actions
 11. **`detectDataBoundary()`** — auto-detect ว่าข้อมูลอยู่ช่วงไหน ไม่ hardcode ปี
-12. **BL_Master เป็น source of truth** — ข้อมูลโปรเจกต์/งวดจ่าย/AR ทั้งหมดมาจาก BL_Master (ไม่ใช้ Projects_Master, Invoice_Installments อีกแล้ว)
+12. **แยก source of truth** — Project สำหรับรายจ่ายใช้ `Project_Master` + `ส่วนกลาง`; BL/AR ใช้ `BL_Master`
 13. **QT_Master** — tab ใหม่ (Quotation) A-M, 13 columns — ยังไม่ถูก integrate เข้า dashboard code (ใช้แค่ใน Google Sheet ผ่าน Project_Master formula)
 14. **Project_Master** — สร้างจาก QT_Master ด้วย QUERY formula: `=UNIQUE(QUERY(QT_Master!A:M,"SELECT E, D, M, H WHERE E IS NOT NULL AND M <> 'ไม่อนุมัติ'",1))` — auto-update, ใช้เป็น dropdown source สำหรับ Expenses
 15. **env vars** — เก็บ manual (copy .env.local ข้ามเครื่อง) ไม่ได้ใช้ Doppler; ต้องตั้ง `ALLOWED_EMAILS` ใน Vercel สำหรับ production

@@ -1,0 +1,83 @@
+{
+  "name": "MAGIC - Google Chat Expense Intake (INACTIVE SCAFFOLD)",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "magic-google-chat-expense",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "98d920ca-07aa-4198-a6ac-ae2a667cf02c",
+      "name": "Google Chat Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-760, 0],
+      "webhookId": "magic-google-chat-expense"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { OAuth2Client } = require('google-auth-library');\nconst authorization = $json.headers?.authorization || $json.headers?.Authorization || '';\nconst match = authorization.match(/^Bearer\\s+(.+)$/i);\nconst audience = $env.GOOGLE_CHAT_AUDIENCE;\nif (!match || !audience) throw new Error('Unauthorized: missing bearer token or GOOGLE_CHAT_AUDIENCE');\nconst ticket = await new OAuth2Client().verifyIdToken({ idToken: match[1], audience });\nconst payload = ticket.getPayload() || {};\nif (payload.email_verified !== true || payload.email !== 'chat@system.gserviceaccount.com') throw new Error('Unauthorized: token was not issued for Google Chat');\nreturn [{ json: { ...$json, verifiedChatRequest: true } }];"
+      },
+      "id": "440920c1-d805-4efb-a03d-96b33ecf63ee",
+      "name": "Verify Google Chat OIDC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-520, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const event = $json.body || {};\nconst message = event.message || {};\nif (!message.name) throw new Error('Invalid Chat event: message.name is required');\nconst text = message.argumentText || message.text || '';\nconst project = text.match(/(?:โปรเจกต์|project)\\s*[:：]\\s*([^\\n]+)/i)?.[1]?.trim() || '';\nconst category = text.match(/(?:หมวด|category)\\s*[:：]\\s*([^\\n]+)/i)?.[1]?.trim() || '';\nreturn [{ json: { eventId: message.name, source: 'GOOGLE_CHAT', projectName: project, category, attachmentCount: (message.attachment || []).length, rawEvent: event } }];"
+      },
+      "id": "63c70c45-d840-41f8-a783-8bfac11207a0",
+      "name": "Normalize Chat Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-280, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { text: 'รับข้อมูลแล้ว ระบบจะตรวจสอบรูปและแจ้งผลอีกครั้ง' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "e746a2c9-2a42-42cd-adf1-b64075bf0a36",
+      "name": "Acknowledge Quickly",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "errorMessage": "INACTIVE SCAFFOLD: connect and test dedupe, attachment download, OpenRouter OCR, validation, private Drive upload, Sheet append, rollback and Event Log before activation"
+      },
+      "id": "dd28abe8-d6fb-42b8-9817-0d62cb182780",
+      "name": "Fail Closed Until Staging Is Complete",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [200, 0]
+    }
+  ],
+  "connections": {
+    "Google Chat Webhook": {
+      "main": [[{ "node": "Verify Google Chat OIDC", "type": "main", "index": 0 }]]
+    },
+    "Verify Google Chat OIDC": {
+      "main": [[{ "node": "Normalize Chat Event", "type": "main", "index": 0 }]]
+    },
+    "Normalize Chat Event": {
+      "main": [[{ "node": "Acknowledge Quickly", "type": "main", "index": 0 }]]
+    },
+    "Acknowledge Quickly": {
+      "main": [[{ "node": "Fail Closed Until Staging Is Complete", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "tags": []
+}

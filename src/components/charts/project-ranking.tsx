@@ -11,7 +11,8 @@ interface ProjectRankingProps {
 }
 
 export function ProjectRanking({ data, variant }: ProjectRankingProps) {
-  const items = variant === "top" ? data.slice(0, 5) : data.slice(-5).reverse();
+  const verified = data.filter((project) => project.margin !== null);
+  const items = variant === "top" ? verified.slice(0, 5) : verified.slice(-5).reverse();
   const title = variant === "top" ? "🏆 Top 5 Projects" : "⚠️ Bottom 5 Projects";
 
   return (
@@ -37,7 +38,7 @@ export function ProjectRanking({ data, variant }: ProjectRankingProps) {
                 <p className="text-sm text-muted-foreground truncate mt-0.5">{p.clientName}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-base font-semibold">฿{p.margin.toLocaleString()}</p>
+                <p className="text-base font-semibold">฿{p.margin?.toLocaleString()}</p>
                 <Badge
                   variant={p.status === "healthy" ? "default" : p.status === "warning" ? "secondary" : "destructive"}
                   className={cn(
@@ -47,7 +48,7 @@ export function ProjectRanking({ data, variant }: ProjectRankingProps) {
                     p.status === "danger" && "bg-red-500/20 text-red-700 border-red-500/30"
                   )}
                 >
-                  {p.marginPercent.toFixed(0)}%
+                  {p.marginPercent?.toFixed(0)}%
                 </Badge>
               </div>
             </div>

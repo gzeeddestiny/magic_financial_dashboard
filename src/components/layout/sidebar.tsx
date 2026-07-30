@@ -10,6 +10,7 @@ import {
   Receipt,
   Upload,
   TrendingUp,
+  ClipboardCheck,
 } from "lucide-react";
 
 const navigation = [
@@ -36,6 +37,12 @@ const navigation = [
     href: "/expenses",
     icon: Receipt,
     description: "ชำแหละรายจ่าย",
+  },
+  {
+    name: "Accounting Control",
+    href: "/accounting",
+    icon: ClipboardCheck,
+    description: "เอกสารและภาษี",
   },
 ];
 

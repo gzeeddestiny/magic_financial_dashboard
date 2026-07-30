@@ -1,89 +1,66 @@
+import { createHash } from "node:crypto";
+import { google } from "googleapis";
+import { getAuthClient } from "./auth";
 import type { Installment } from "@/types";
 
-const WEBHOOK_URL = process.env.GOOGLE_CHAT_WEBHOOK_URL;
+function getChatClient() {
+  return google.chat({ version: "v1", auth: getAuthClient() });
+}
 
-export async function sendChatNotification(
+function responseStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object" || !("response" in error)) return undefined;
+  return (error as { response?: { status?: number } }).response?.status;
+}
+
+function messageId(blNumber: string, email: string) {
+  const hash = createHash("sha256").update(`${blNumber}:${email}`).digest("hex").slice(0, 40);
+  return `client-reminder-${hash}`;
+}
+
+export async function sendChatText(spaceName: string, recipientEmail: string, dedupeKey: string, text: string): Promise<string> {
+  if (!/^spaces\/[A-Za-z0-9_-]+$/.test(spaceName)) throw new Error(`Chat space ของ ${recipientEmail} ไม่ถูกต้อง`);
+  const hash = createHash("sha256").update(`${dedupeKey}:${recipientEmail}`).digest("hex").slice(0, 40);
+  const id = `client-accounting-${hash}`;
+  try {
+    const response = await getChatClient().spaces.messages.create({ parent: spaceName, messageId: id, requestBody: { text } });
+    if (!response.data.name) throw new Error(`Google Chat ไม่คืน message ID สำหรับ ${recipientEmail}`);
+    return response.data.name;
+  } catch (error) {
+    if (responseStatus(error) === 409) return `${spaceName}/messages/${id}`;
+    throw error;
+  }
+}
+
+export async function sendChatDirectMessage(
+  spaceName: string,
+  recipientEmail: string,
   installment: Installment,
   projectName: string,
-  meetLink?: string
-): Promise<void> {
-  if (!WEBHOOK_URL) {
-    console.warn("GOOGLE_CHAT_WEBHOOK_URL not set — skipping Chat notification");
-    return;
+): Promise<string> {
+  if (!/^spaces\/[A-Za-z0-9_-]+$/.test(spaceName)) {
+    throw new Error(`Chat space ของ ${recipientEmail} ไม่ถูกต้อง`);
   }
 
-  const buttons = meetLink
-    ? [
-        {
-          buttonList: {
-            buttons: [
-              {
-                text: "เข้า Meet",
-                onClick: { openLink: { url: meetLink } },
-              },
-            ],
-          },
-        },
-      ]
-    : [];
-
-  const message = {
-    cardsV2: [
-      {
-        cardId: `reminder-${installment.invoiceNo}-${installment.installmentNo}`,
-        card: {
-          header: {
-            title: "แจ้งเก็บเงิน",
-            subtitle: projectName,
-            imageUrl:
-              "https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/payments/default/48px.svg",
-            imageType: "CIRCLE",
-          },
-          sections: [
-            {
-              widgets: [
-                {
-                  decoratedText: {
-                    topLabel: "เลขที่ใบแจ้งหนี้",
-                    text: installment.invoiceNo,
-                  },
-                },
-                {
-                  decoratedText: {
-                    topLabel: "งวดที่",
-                    text: installment.installmentNo,
-                  },
-                },
-                {
-                  decoratedText: {
-                    topLabel: "ยอดเงิน",
-                    text: `฿${installment.amountDue.toLocaleString()}`,
-                  },
-                },
-                {
-                  decoratedText: {
-                    topLabel: "วันครบกำหนด",
-                    text: installment.dueDate,
-                  },
-                },
-                ...buttons,
-              ],
-            },
-          ],
-        },
+  const id = messageId(installment.blNumber || installment.invoiceNo, recipientEmail);
+  try {
+    const response = await getChatClient().spaces.messages.create({
+      parent: spaceName,
+      messageId: id,
+      requestBody: {
+        text: [
+          "แจ้งเก็บเงิน",
+          `โปรเจกต์: ${projectName}`,
+          `ลูกค้า: ${installment.clientName || "-"}`,
+          `เลขที่ BL: ${installment.blNumber || installment.invoiceNo}`,
+          `ยอดค้างรับ: ฿${installment.amountDue.toLocaleString()}`,
+          `วันครบกำหนด: ${installment.dueDate}`,
+        ].join("\n"),
       },
-    ],
-  };
-
-  const response = await fetch(WEBHOOK_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json; charset=UTF-8" },
-    body: JSON.stringify(message),
-  });
-
-  if (!response.ok) {
-    console.error(
-      `Google Chat webhook failed: ${response.status} ${response.statusText}`
-    );
+    });
+    if (!response.data.name) throw new Error(`Google Chat ไม่คืน message ID สำหรับ ${recipientEmail}`);
+    return response.data.name;
+  } catch (error) {
+    if (responseStatus(error) === 409) return `${spaceName}/messages/${id}`;
+    throw error;
   }
 }

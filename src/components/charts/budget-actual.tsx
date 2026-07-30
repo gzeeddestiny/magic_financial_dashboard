@@ -1,17 +1,17 @@
 "use client";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { BudgetVsActual } from "@/actions/dashboard";
+import type { BudgetVsActual } from "@/lib/financial";
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({ active, payload, label }: Partial<TooltipContentProps>) => {
   if (!active || !payload) return null;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{label}</p>
-      {payload.map((p: any, i: number) => (
-        <p key={i} className="text-sm leading-relaxed" style={{ color: p.color }}>
-          {p.name}: ฿{p.value?.toLocaleString()}
+      {payload.map((p) => (
+        <p key={String(p.dataKey)} className="text-sm leading-relaxed" style={{ color: p.color }}>
+          {p.name}: ฿{Number(p.value).toLocaleString()}
         </p>
       ))}
     </div>
@@ -23,11 +23,11 @@ export function BudgetActualChart({ data }: { data: BudgetVsActual[] }) {
     <Card className="glass-card">
       <CardHeader>
         <CardTitle className="text-lg">Budget vs Actual</CardTitle>
-        <p className="text-base text-muted-foreground">งบประมาณ vs ใช้จริง (เดือนนี้)</p>
+        <p className="text-base text-muted-foreground">งบรายเดือน × จำนวนเดือนในช่วงที่เลือก เทียบยอดใช้จริง</p>
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 600, height: 300 }}>
             <BarChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.25 0.02 285)" />
               <XAxis dataKey="category" tick={{ fontSize: 12, fill: "oklch(0.65 0.01 285)" }} angle={-25} textAnchor="end" height={60} />

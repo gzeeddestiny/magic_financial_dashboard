@@ -18,8 +18,8 @@ Before writing Next.js code: read `node_modules/next/dist/docs/` to verify curre
 
 - Spreadsheet: `MAGIC ACCOUNTING` (`1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI`)
 - All Sheet I/O goes through [`src/lib/google/sheets.ts`](src/lib/google/sheets.ts)
-- **Source of truth for projects/AR = the `BL_Master` tab**, not Projects_Master or Invoice_Installments (legacy, removed)
-- BL parsing logic (pure, no I/O) lives in [`src/lib/bl-parser.ts`](src/lib/bl-parser.ts)
+- **Source of truth for project choices = `Project_Master`; A/R = `BL_Master` reconciled by exact BL reference in `Income`**
+- Financial normalization and reconciliation (pure, no I/O) live in [`src/lib/financial.ts`](src/lib/financial.ts)
 - Full sheet tab schema + column indexes are in [`PROGRESS.md`](PROGRESS.md) — **never rename a tab or reorder columns**, the code references positions directly
 
 ## 📁 Structure to know
@@ -32,7 +32,8 @@ src/
 │   ├── charts/      Recharts ('use client')
 │   └── dashboard/   KPI cards, AR table
 ├── lib/
-│   ├── bl-parser.ts core BL logic (parse + auto-match Income → Paid)
+│   ├── financial.ts core KPI, A/R, budget, cash and data-quality logic
+│   ├── financial-data.ts one batched Sheet snapshot per request
 │   └── google/      Sheets, Drive, Calendar, Tasks, Chat clients
 ├── proxy.ts         auth guard (NOT middleware.ts)
 └── types/           TS interfaces
@@ -57,7 +58,7 @@ npx next dev --webpack    # Turbopack is broken (workspace root detection)
 
 ## 🚀 Production / Vercel
 
-- **Hobby plan = daily cron only** — `sync-bl-status` (every 5 min) was moved to **cron-job.org**, no longer in `vercel.json`
+- **Hobby plan = daily cron only** — the remaining cron sends reminders; destructive status sync was removed
 - **Login allowlist** — env `ALLOWED_EMAILS` (comma-separated) — checked in the NextAuth `signIn` callback
 - **OAuth redirect URI** — must add in Google Cloud Console: `https://<vercel-domain>/api/auth/callback/google`
 - **NEXTAUTH_URL is unset** — Vercel auto-detects from `VERCEL_URL`
@@ -78,7 +79,7 @@ npx next dev --webpack    # Turbopack is broken (workspace root detection)
 - **Period picker** appears in the header on every page, wrapped in `<Suspense>`
 - **Comments** — only when the WHY is non-obvious (workarounds, hidden constraints). Don't explain WHAT
 - **base-ui DropdownMenu** — never put interactive elements inside; use a custom popover instead
-- **Auto-match logic** — to change how installments get marked Paid, see [`src/lib/bl-parser.ts`](src/lib/bl-parser.ts) `autoMatchWithIncome()` (greedy fill, oldest-first, per project)
+- **A/R logic** — one row per BL; match `Income` only by exact BL reference and never parse installments from remarks
 
 ## 🔗 Live resources
 

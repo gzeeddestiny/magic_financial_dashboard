@@ -1,6 +1,8 @@
 import { generateObject } from "ai";
-import { google } from "@ai-sdk/google";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { z } from "zod";
+
+const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
 
 const ocrSchema = z.object({
   date: z
@@ -25,8 +27,11 @@ export async function extractSlipData(
   imageBase64: string,
   mimeType: string
 ): Promise<OcrOutput> {
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) throw new Error("ยังไม่ได้ตั้งค่า OPENROUTER_API_KEY");
+  const openrouter = createOpenRouter({ apiKey });
   const { object } = await generateObject({
-    model: google("gemini-2.0-flash"),
+    model: openrouter(process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL),
     schema: ocrSchema,
     messages: [
       {

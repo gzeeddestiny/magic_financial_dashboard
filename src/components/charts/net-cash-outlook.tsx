@@ -11,26 +11,27 @@ import {
   ReferenceLine,
   ComposedChart,
   Legend,
+  type TooltipContentProps,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { NetCashOutlook } from "@/types";
 
 // ─── Tooltip ───
 
-function ChartTooltip({ active, payload, label }: any) {
+function ChartTooltip({ active, payload, label }: Partial<TooltipContentProps>) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-border bg-popover/95 px-4 py-3 shadow-xl backdrop-blur-sm">
       <p className="text-sm font-semibold text-foreground mb-2">{label}</p>
       <div className="space-y-1.5">
-        {payload.map((p: any) => (
-          <div key={p.dataKey} className="flex items-center justify-between gap-8">
+        {payload.map((p) => (
+          <div key={String(p.dataKey)} className="flex items-center justify-between gap-8">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
               <span className="text-xs text-muted-foreground">{p.name}</span>
             </div>
             <span className="text-sm font-semibold tabular-nums" style={{ color: p.color }}>
-              {p.value < 0 ? "-" : ""}฿{Math.abs(p.value).toLocaleString()}
+              {Number(p.value) < 0 ? "-" : ""}฿{Math.abs(Number(p.value)).toLocaleString()}
             </span>
           </div>
         ))}
@@ -80,7 +81,7 @@ export function NetCashOutlookChart({ data }: { data: NetCashOutlook[] }) {
 
       <CardContent>
         <div className="h-[320px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 900, height: 320 }}>
             <ComposedChart data={data} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
               <defs>
                 <linearGradient id="grad-inflow" x1="0" y1="0" x2="0" y2="1">

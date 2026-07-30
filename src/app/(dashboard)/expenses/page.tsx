@@ -1,7 +1,9 @@
-import { getExpenseByCategory, getBudgetVsActual, getRecentAnomalies, type DateRange } from "@/actions/dashboard";
+import { getExpenseAudit, getExpenseByCategory, getBudgetVsActual, getRecentAnomalies } from "@/actions/dashboard";
+import type { DateRange } from "@/lib/financial";
 import { ExpenseDonutChart } from "@/components/charts/expense-donut";
 import { BudgetActualChart } from "@/components/charts/budget-actual";
 import { AnomalyTable } from "@/components/charts/anomaly-table";
+import { ExpenseQualityTable } from "@/components/dashboard/expense-quality-table";
 
 export default async function ExpensesPage({
   searchParams,
@@ -12,10 +14,11 @@ export default async function ExpensesPage({
   const range: DateRange | undefined =
     sp.from && sp.to ? { from: sp.from, to: sp.to } : undefined;
 
-  const [categoryData, budgetData, anomalies] = await Promise.all([
+  const [categoryData, budgetData, anomalies, issues] = await Promise.all([
     getExpenseByCategory(range),
     getBudgetVsActual(range),
     getRecentAnomalies(range),
+    getExpenseAudit(),
   ]);
 
   return (
@@ -36,6 +39,7 @@ export default async function ExpensesPage({
 
       {/* Anomalies Table */}
       <AnomalyTable data={anomalies} />
+      <ExpenseQualityTable issues={issues} />
     </div>
   );
 }

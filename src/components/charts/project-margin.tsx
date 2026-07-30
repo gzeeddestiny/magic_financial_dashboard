@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ProjectProfitability } from "@/types";
 
@@ -8,11 +8,14 @@ const statusColors = {
   healthy: "oklch(0.72 0.19 150)",
   warning: "oklch(0.8 0.15 85)",
   danger: "oklch(0.65 0.2 25)",
+  unverified: "oklch(0.65 0 0)",
 };
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (!active || !payload?.[0]) return null;
-  const d = payload[0].payload;
+type ProjectChartRow = { name: string; marginPercent: number; status: ProjectProfitability["status"]; clientName: string; billedAmount: number; directCosts: number };
+
+const CustomTooltip = ({ active, payload }: Partial<TooltipContentProps>) => {
+  const d = payload?.[0]?.payload as ProjectChartRow | undefined;
+  if (!active || !d) return null;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{d.name}</p>
@@ -25,9 +28,9 @@ const CustomTooltip = ({ active, payload }: any) => {
 };
 
 export function ProjectMarginChart({ data }: { data: ProjectProfitability[] }) {
-  const chartData = data.map((p) => ({
+  const chartData: ProjectChartRow[] = data.filter((p) => p.marginPercent !== null).map((p) => ({
     name: p.projectName.replace("MAGIC x ", "").slice(0, 25),
-    marginPercent: p.marginPercent,
+    marginPercent: p.marginPercent as number,
     status: p.status,
     clientName: p.clientName,
     billedAmount: p.billedAmount,
@@ -42,7 +45,7 @@ export function ProjectMarginChart({ data }: { data: ProjectProfitability[] }) {
       </CardHeader>
       <CardContent>
         <div className="h-[400px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 800, height: 400 }}>
             <BarChart data={chartData} layout="vertical" margin={{ left: 20, right: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.25 0.02 285)" horizontal={false} />
               <XAxis type="number" tick={{ fontSize: 14, fill: "oklch(0.65 0.01 285)" }} unit="%" />

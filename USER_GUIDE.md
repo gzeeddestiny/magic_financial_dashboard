@@ -2,6 +2,8 @@
 
 > ระบบติดตามการเงินสำหรับ Marketing Agency — ดูสถานะการเงินแบบ real-time จาก Google Sheets
 
+> คู่มือฉบับละเอียดพร้อม Flowchart ผู้ใช้และ Flowchart ระบบอยู่ที่ [`SYSTEM_OPERATIONS_MANUAL_TH.md`](SYSTEM_OPERATIONS_MANUAL_TH.md)
+
 ---
 
 ## 🌐 เข้าสู่ระบบ
@@ -16,7 +18,7 @@
 
 ---
 
-## 📊 หน้าจอ Dashboard (4 หน้า)
+## 📊 หน้าจอ Dashboard (5 หน้า)
 
 ### 1. Executive Summary (`/executive`)
 ภาพรวมการเงินสำหรับผู้บริหาร
@@ -57,9 +59,18 @@
 
 **วิธีใช้:**
 1. เลือกรูปสลิป
-2. AI Gemini อ่านข้อมูล: วันที่, จำนวนเงิน, หมวดหมู่
-3. เลือกโปรเจกต์ที่เกี่ยวข้อง (dropdown ดึงจาก BL_Master)
-4. กด Submit → บันทึกลง Sheet `Expenses` + อัพโหลดรูปไป Drive
+2. ระบุชื่อผู้ขายหรือผู้รับเงิน ระบบจะสร้าง Expense_ID ให้อัตโนมัติ
+3. AI ผ่าน OpenRouter อ่านข้อมูล: วันที่, จำนวนเงิน, หมวดหมู่
+4. เลือกโปรเจกต์จาก `Project_Master` หรือ `ส่วนกลาง`
+5. กด Submit → บันทึกลง Sheet `Expenses` และอัปโหลดรูปแบบ private ไป Drive
+
+### 6. Accounting Control (`/accounting`)
+
+- เฉพาะอีเมลใน `FINANCE_EMAILS` และ `ACCOUNTANT_EMAILS`
+- Finance ตรวจเอกสารผู้ขาย, VAT/WHT, ใบเสร็จลูกค้า, ใบหัก และหลักฐานยื่นภาษีในทะเบียนกลาง
+- สำนักงานบัญชียืนยันวันกฎหมาย, WHT, VAT, รายการต่างประเทศ และเป็นผู้ปิดรายการ/อนุมัติข้อยกเว้น
+- ไฟล์เปิดผ่าน authenticated route เท่านั้น ห้ามส่ง URL Drive โดยตรง
+- คู่มือทีละขั้นและ Flowchart อยู่ใน `ACCOUNTING_CONTROL_MANUAL_TH.md`
 
 ---
 
@@ -91,14 +102,14 @@
 | Tab | ใช้ทำอะไร | Column สำคัญ |
 |---|---|---|
 | `Income` | รายรับจาก FlowAccount (20 col) | B=วันที่, L=มูลค่า |
-| `Expenses` | รายจ่าย (6 col) | A=วันที่, B=โปรเจกต์ (dropdown), C=หมวดหมู่, D=คำอธิบาย, E=จำนวน, F=URL สลิป |
+| `Expenses` | รายจ่าย (6 col) | A=วันที่, B=โปรเจกต์ (dropdown), C=หมวดหมู่, D=จำนวน, E=คำอธิบาย, F=URL สลิป |
 | `BL_Master` | ใบวางบิล (16 col) | F=ชื่อโปรเจกต์, H=ครบกำหนด, L=ยอดสุทธิ, N=สถานะ, P=งวดในหมายเหตุ |
-| `BL_Installment_Status` | สถานะการจ่ายแต่ละงวด | C=Status (Pending/Paid/Overdue), I=Amount override |
+| `BL_Installment_Status` | Manual Paid และสถานะแจ้งเตือนต่อ BL | C=Status, D=Reminder Sent, I=ยอดที่ต้องตรง BL |
 | `Cash_Balance` | ยอดเงินสดรายเดือน | A=เดือน, B=ยอด |
 | `Budget` | งบประมาณตามหมวดหมู่ | A=หมวดหมู่, B=งบ |
 | `Fixed_Costs` | ค่าใช้จ่ายคงที่ | — |
 | `QT_Master` | ใบเสนอราคา (13 col) | M=สถานะ (อนุมัติ/ไม่อนุมัติ) |
-| `Project_Master` | ผูก dropdown ใน Expenses col B | สร้างจาก QT_Master ด้วย QUERY formula |
+| `Project_Master` | รายการโปรเจกต์ใน Expenses col B | รองรับค่าใช้จ่ายก่อนเปิด BL |
 
 ### ⚠️ สิ่งที่ห้ามทำ
 - **อย่าเปลี่ยนชื่อ tab** — code ใช้ชื่อ tab ตรงๆ
@@ -115,14 +126,14 @@
 3. Col P (หมายเหตุ) — ถ้ามีงวดจ่าย ระบุในรูปแบบ:
    - `งวดที่ 1 1 มกราคม 2569 ยอด 26,788.67 บาท`
    - หรือ `50% ภายในวันที่ 15 มีนาคม 2569`
-4. รอ ~5 นาที (cron-job.org sync) → BL ใหม่จะขึ้นใน Cash Flow page อัตโนมัติ
+4. เปิดหรือ Refresh หน้า Cash Flow → Dashboard อ่านข้อมูลล่าสุดจาก Sheet
 
 ### B. Mark งวดเป็น Paid (กรณีลูกค้าจ่ายแล้ว)
 
-**วิธี 1: Auto-match (ระบบทำให้เอง)**
+**วิธี 1: การจับคู่จากข้อมูล Income**
 - เพิ่มรายการรับเงินในtab `Income` (col B=วันที่, E=ชื่อโปรเจกต์, L=มูลค่า)
-- ระบบ match ยอดกับงวดของโปรเจกต์นั้นให้อัตโนมัติ (เก่าก่อน)
-- ถ้า income เหลือ ≥ ยอดงวด → mark **Paid** ให้
+- Dashboard ใช้เลขอ้างอิง BL และยอดจากข้อมูลล่าสุดเพื่อคำนวณสถานะ
+- ถ้าเลขอ้างอิงไม่ตรง ให้ฝ่ายบัญชีแก้ Sheet; ระบบไม่เดาและไม่แก้ข้อมูลจริงให้เอง
 
 **วิธี 2: Manual override**
 - เปิด Sheet → tab **`BL_Installment_Status`**
@@ -132,28 +143,29 @@
 ### C. ส่งแจ้งเตือนเก็บเงิน
 1. เข้า **Cash Flow** page → AR Installment Table
 2. หา row ที่ต้องการแจ้ง → กดปุ่ม **🔔 แจ้งทีม**
-3. ระบบสร้าง 3 อย่าง:
-   - 📅 **Calendar event** — บนวันครบกำหนด เวลา 09:00
-   - ✅ **Google Task** — ใน list "แจ้งเก็บเงิน"
-   - 💬 **Chat notification** — ส่งทันทีไปยัง Google Chat Space
-4. กดได้หลายรอบ — แสดง "แจ้งแล้ว X ครั้ง" ใต้ปุ่ม
+3. ระบบสร้าง Calendar event หนึ่งรายการบนวันครบกำหนด เวลา 09:00 น. และเชิญทุกอีเมลใน `REMINDER_EMAILS`
+4. ระบบส่ง Google Chat DM แยกให้ผู้รับแต่ละอีเมล
+5. ระบบบันทึกผลรายช่องทางใน `Notification_Log`; หากบางรายล้มเหลว การกดซ้ำจะ retry เฉพาะรายการที่ยังไม่สำเร็จ
+6. ระบบจะแสดงว่าแจ้งแล้วต่อเมื่อ Calendar และ Chat DM ของผู้รับทุกคนสำเร็จ
+
+ก่อนรับ Chat DM ผู้รับต้องเริ่ม DM กับ Chat app อย่างน้อยหนึ่งครั้ง และผู้ดูแลต้องบันทึก `Email`, `Chat_Space`, `Active=TRUE` ใน `Notification_Recipients`
 
 ### D. บันทึกรายจ่าย (วิธีเร็ว — AI OCR)
 1. ไปหน้า **Upload Slip** (`/expenses/upload`)
-2. เลือกรูปสลิป (jpg/png)
+2. เลือกรูปสลิป (JPG/PNG/WEBP ขนาดไม่เกิน 4 MB)
 3. AI อ่านอัตโนมัติ — ตรวจสอบ/แก้ไขถ้าผิด
-4. เลือก **โปรเจกต์ที่เกี่ยวข้อง** จาก dropdown
-5. กด **Submit** → บันทึก + อัพโหลดสลิปไป Drive
+4. กรอกชื่อผู้ขายและเลือก **โปรเจกต์ที่เกี่ยวข้อง** จาก dropdown
+5. กด **Submit** → บันทึก Expenses A:G, AP control และ Activity Log
 
-### E. บันทึกรายจ่าย (วิธี manual)
-1. เปิด Sheet → tab **`Expenses`**
-2. เพิ่มแถวใหม่:
-   - A: วันที่ (dd/mm/yyyy)
-   - B: โปรเจกต์ (เลือกจาก dropdown — จะมีรายการจาก Project_Master)
-   - C: หมวดหมู่ (Freelance/Media/Travel/Food/Payroll/Office/Software)
-   - D: คำอธิบาย
-   - E: จำนวนเงิน
-   - F: URL สลิป (ถ้ามี)
+> รายจ่ายใหม่ต้องบันทึกผ่านหน้า Upload เท่านั้น Google Chat expense intake ถูกปิดไว้ ส่วน Chat DM สำหรับแจ้งเตือนเก็บเงินยังเป็นฟีเจอร์คนละส่วน
+
+### E. แก้รายจ่ายเดิม (Finance เท่านั้น)
+1. เปิด Sheet → tab **`Expenses`** แล้วหาแถวจาก Expense_ID
+2. แก้เฉพาะข้อมูลผิดใน A:F โดยรักษายอดและหลักฐานตามเอกสารจริง
+3. ห้ามเปลี่ยน ลบ หรือใช้ Expense_ID ใน G ซ้ำ
+4. ใช้หน้า Accounting Control เพื่อตรวจเอกสารและบันทึกสถานะต่อ ห้ามเพิ่มรายจ่ายใหม่ใน Sheet โดยตรง
+
+3. ข้อมูล A:E ที่แก้ด้วยมือใน Sheet ถือเป็นข้อมูล Final; Dashboard จะอ่านค่าล่าสุดเมื่อเปิดหน้าใหม่หรือ refresh
 
 ### F. แก้ไขงบประมาณ
 - เปิด Sheet → tab **`Budget`**
@@ -166,8 +178,7 @@
 
 | ระบบ | ตารางเวลา | ทำอะไร |
 |---|---|---|
-| **Sync BL Status** | ทุก 5 นาที (cron-job.org) | match ยอด Income กับ BL งวด → mark Paid |
-| **Daily Reminder** | 08:00 ไทยทุกวัน (Vercel Cron) | แจ้งเตือนงวดที่ครบกำหนด **พรุ่งนี้** ที่ยังไม่เคยแจ้ง |
+| **Daily Reminder** | ประมาณ 08:00 ไทยทุกวัน (Vercel Cron) | แจ้งรายการ Pending ที่ครบกำหนดไม่เกินวันพรุ่งนี้ รวมรายการค้างที่ส่งไม่ครบ |
 | **Period Detection** | Real-time | auto-detect ช่วงข้อมูลที่มี (min/max date) |
 | **Project Type Detection** | Real-time | ≥3 BLs/project = Retainer, อื่นๆ = Project-based |
 
@@ -183,23 +194,22 @@
 - email ไม่อยู่ใน `ALLOWED_EMAILS` → ติดต่อ admin
 - หรือ OAuth Consent Screen เป็น Testing mode → ต้องเพิ่ม email เป็น Test user
 
-### กดแจ้งทีมขึ้น "Missing required parameters: calendarId"
-- ขาด env var `GOOGLE_CALENDAR_ID`, `GOOGLE_TASK_LIST_ID`, หรือ `GOOGLE_CHAT_WEBHOOK_URL`
+### กดแจ้งทีมแล้วระบบบอกว่ายังไม่พร้อม
+- ตรวจ `GOOGLE_CALENDAR_ID`, `REMINDER_EMAILS` และ `GOOGLE_CHAT_DM_ENABLED=true`
+- ตรวจว่าผู้รับทุกคนมี Chat space ที่ active ใน `Notification_Recipients`
 
 ### ข้อมูลใน Sheet เปลี่ยนแล้วแต่ Dashboard ไม่อัพเดต
 - กด **Cmd+Shift+R** (hard refresh) — client cache อาจค้าง
-- รอ ~5 นาที สำหรับ BL status sync
+- Dashboard อ่าน snapshot ล่าสุดจาก Sheet เมื่อเปิดหน้าใหม่
 
-### Auto-match ผิด (mark Paid ทั้งที่ไม่ควร)
-- ตรวจชื่อโปรเจกต์ใน Income (col E) ตรงกับ BL_Master (col F) เป๊ะๆ
-- หรือ override ใน BL_Installment_Status manual
+### A/R ไม่ตรง
+- ตรวจเลข BL อ้างอิงใน Income ว่าตรงกับ BL_Master เป๊ะ ๆ
+- Manual Paid ใช้ได้เฉพาะ BL เดียวกันและยอดตรงกับยอดรวม VAT ของ BL
 
 ---
 
-## 📞 ผู้รับแจ้งเตือน (Hardcoded)
-- magic.agencyth@gmail.com
-- tassaphon@gmail.com
-- kanyapat.contact@gmail.com
+## 📞 ผู้รับแจ้งเตือน
+- ตั้งผ่าน env `REMINDER_EMAILS` แบบคั่นด้วย comma
 
 ---
 
@@ -209,4 +219,4 @@
 - **Spreadsheet:** https://docs.google.com/spreadsheets/d/1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI
 - **GitHub:** https://github.com/gzeeddestiny/magic_financial_dashboard
 - **Vercel Project:** Vercel Dashboard → magic-financial-dashboard-v1
-- **External Cron:** https://cron-job.org (sync-bl-status ทุก 5 นาที)
+- **Reminder Cron:** `/api/cron/reminders` ต้องส่ง `Authorization: Bearer CRON_SECRET`

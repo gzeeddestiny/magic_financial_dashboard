@@ -1,18 +1,20 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
+import { canSignIn, cronAuthorized } from "@/lib/readiness";
 
 export async function proxy(request: NextRequest) {
-  // DEV: skip auth in development (remove before production deploy)
+  // Local development intentionally bypasses OAuth. Production can never take
+  // this branch because NODE_ENV is set by the Next.js build/runtime.
   if (process.env.NODE_ENV === "development") {
     return NextResponse.next();
   }
 
   const { pathname } = request.nextUrl;
 
-  // Allow cron + admin endpoints with secret
-  if (pathname.startsWith("/api/cron") || pathname.startsWith("/api/admin")) {
-    const cronSecret = request.headers.get("x-cron-secret");
-    if (cronSecret === process.env.CRON_SECRET) {
+  // Allow cron endpoints only with a configured secret
+  if (pathname.startsWith("/api/cron")) {
+    const authorization = request.headers.get("authorization");
+    if (cronAuthorized(authorization, process.env.CRON_SECRET)) {
       return NextResponse.next();
     }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -26,7 +28,7 @@ export async function proxy(request: NextRequest) {
   // Check authentication for all other routes
   const token = await getToken({ req: request });
 
-  if (!token) {
+  if (!token || !canSignIn(token.email)) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);

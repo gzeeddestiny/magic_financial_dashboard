@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,23 +16,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Upload, Loader2, Check } from "lucide-react";
 import { submitExpense } from "@/actions/expenses";
 import { toast } from "sonner";
-
-const CATEGORIES = [
-  "Media",
-  "Payroll",
-  "Office",
-  "Travel",
-  "Software",
-  "Food",
-  "Freelance",
-  "Other",
-];
+import {
+  EXPENSE_CATEGORIES,
+  isExpenseImageMimeType,
+  MAX_EXPENSE_IMAGE_BYTES,
+} from "@/lib/expenses";
+import type { SystemReadiness } from "@/types";
 
 interface UploadFormProps {
   projects: string[];
+  readiness: SystemReadiness;
 }
 
-export function UploadForm({ projects }: UploadFormProps) {
+export function UploadForm({ projects, readiness }: UploadFormProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -42,14 +39,28 @@ export function UploadForm({ projects }: UploadFormProps) {
     category: "",
     amount: 0,
     description: "",
+    vendorName: "",
   });
 
   const handleFileSelect = useCallback(
     async (selectedFile: File) => {
+      if (!isExpenseImageMimeType(selectedFile.type)) {
+        toast.error("รองรับเฉพาะไฟล์ JPG, PNG และ WEBP");
+        return;
+      }
+      if (selectedFile.size > MAX_EXPENSE_IMAGE_BYTES) {
+        toast.error("ไฟล์รูปต้องมีขนาดไม่เกิน 4 MB");
+        return;
+      }
+
       setFile(selectedFile);
       setPreview(URL.createObjectURL(selectedFile));
 
-      // Auto-scan with OCR
+      if (readiness.expenseOcr.status === "DISABLED") {
+        toast.info("บันทึกรูปได้ แต่ OCR ยังไม่พร้อม กรุณากรอกข้อมูลเอง");
+        return;
+      }
+
       setIsScanning(true);
       try {
         const fd = new FormData();
@@ -75,23 +86,23 @@ export function UploadForm({ projects }: UploadFormProps) {
         setIsScanning(false);
       }
     },
-    []
+    [readiness.expenseOcr.status]
   );
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
       const droppedFile = e.dataTransfer.files[0];
-      if (droppedFile?.type.startsWith("image/")) {
+      if (readiness.expenseImage.status !== "DISABLED" && droppedFile?.type.startsWith("image/")) {
         handleFileSelect(droppedFile);
       }
     },
-    [handleFileSelect]
+    [handleFileSelect, readiness.expenseImage.status]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.projectName || !formData.category || !formData.amount) {
+    if (!formData.projectName || !formData.category || !formData.amount || !formData.vendorName.trim()) {
       toast.error("กรุณากรอกข้อมูลให้ครบถ้วน");
       return;
     }
@@ -103,20 +114,26 @@ export function UploadForm({ projects }: UploadFormProps) {
       let imageFileName: string | undefined;
 
       if (file) {
-        const bytes = await file.arrayBuffer();
-        imageBase64 = Buffer.from(bytes).toString("base64");
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        });
+        imageBase64 = dataUrl.split(",", 2)[1];
         imageMimeType = file.type;
         imageFileName = file.name;
       }
 
-      await submitExpense({
+      const result = await submitExpense({
         ...formData,
         imageBase64,
         imageMimeType,
         imageFileName,
       });
 
-      toast.success("บันทึกรายจ่ายสำเร็จ");
+      if (result.warning) toast.warning(result.warning);
+      else toast.success(`บันทึกรายจ่ายสำเร็จ (${result.expenseId})`);
       setFile(null);
       setPreview(null);
       setFormData({
@@ -125,9 +142,10 @@ export function UploadForm({ projects }: UploadFormProps) {
         category: "",
         amount: 0,
         description: "",
+        vendorName: "",
       });
-    } catch {
-      toast.error("เกิดข้อผิดพลาดในการบันทึก");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "เกิดข้อผิดพลาดในการบันทึก");
     } finally {
       setIsSubmitting(false);
     }
@@ -144,17 +162,18 @@ export function UploadForm({ projects }: UploadFormProps) {
           <div
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
-            className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors"
-            onClick={() =>
-              document.getElementById("file-input")?.click()
-            }
+            className={`rounded-lg border-2 border-dashed border-border p-8 text-center transition-colors ${readiness.expenseImage.status === "DISABLED" ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-primary"}`}
+            onClick={() => readiness.expenseImage.status !== "DISABLED" && document.getElementById("file-input")?.click()}
           >
             {preview ? (
               <div className="space-y-4">
-                <img
+                <Image
                   src={preview}
                   alt="Preview"
-                  className="max-h-64 mx-auto rounded-lg"
+                  width={512}
+                  height={256}
+                  unoptimized
+                  className="mx-auto max-h-64 w-auto rounded-lg object-contain"
                 />
                 {isScanning && (
                   <div className="flex items-center justify-center gap-2 text-primary">
@@ -167,10 +186,10 @@ export function UploadForm({ projects }: UploadFormProps) {
               <div className="space-y-2">
                 <Upload className="h-10 w-10 mx-auto text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์
+                  {readiness.expenseImage.status === "DISABLED" ? "ยังอัปโหลดรูปไม่ได้ — กรอกข้อมูลด้านขวาได้ตามปกติ" : "ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์"}
                 </p>
                 <p className="text-xs text-muted-foreground/60">
-                  รองรับ PNG, JPG, WEBP
+                  รองรับ PNG, JPG, WEBP ขนาดไม่เกิน 4 MB
                 </p>
               </div>
             )}
@@ -178,13 +197,15 @@ export function UploadForm({ projects }: UploadFormProps) {
           <input
             id="file-input"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={readiness.expenseImage.status === "DISABLED"}
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) handleFileSelect(f);
             }}
           />
+          <p className="mt-3 text-xs text-muted-foreground">รูปสลิปเป็นไฟล์ private เปิดได้เฉพาะผู้ที่ได้รับสิทธิ์ใน Drive root</p>
         </CardContent>
       </Card>
 
@@ -228,6 +249,18 @@ export function UploadForm({ projects }: UploadFormProps) {
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="vendorName">ชื่อผู้ขาย / ผู้รับเงิน</Label>
+            <Input
+              id="vendorName"
+              value={formData.vendorName}
+              onChange={(e) => setFormData({ ...formData, vendorName: e.target.value })}
+              placeholder="ชื่อร้าน บริษัท หรือบุคคล"
+              maxLength={200}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="category">หมวดหมู่</Label>
             <Select
               value={formData.category}
@@ -239,7 +272,7 @@ export function UploadForm({ projects }: UploadFormProps) {
                 <SelectValue placeholder="เลือกหมวดหมู่" />
               </SelectTrigger>
               <SelectContent>
-                {CATEGORIES.map((c) => (
+                {EXPENSE_CATEGORIES.map((c) => (
                   <SelectItem key={c} value={c}>
                     {c}
                   </SelectItem>

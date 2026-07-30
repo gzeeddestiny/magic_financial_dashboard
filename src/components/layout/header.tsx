@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, LogOut, User } from "lucide-react";
 import { MobileSidebar } from "./mobile-sidebar";
 import { PeriodPicker } from "./period-picker";
+import Image from "next/image";
 
 export function Header() {
   const { data: session } = useSession();
@@ -44,9 +45,11 @@ export function Header() {
                 render={<Button variant="ghost" className="flex items-center gap-2" />}
               >
                 {session.user.image ? (
-                  <img
+                  <Image
                     src={session.user.image}
                     alt=""
+                    width={32}
+                    height={32}
                     className="h-8 w-8 rounded-full ring-2 ring-primary/20"
                   />
                 ) : (

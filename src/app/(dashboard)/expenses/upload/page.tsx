@@ -1,22 +1,12 @@
 import { UploadForm } from "@/components/expenses/upload-form";
 import { getSheetData } from "@/lib/google/sheets";
+import { buildSystemReadiness } from "@/lib/readiness";
+import { ReadinessNotice } from "@/components/dashboard/readiness-notice";
 
 export default async function ExpenseUploadPage() {
-  let projects: string[] = [];
-
-  try {
-    const data = await getSheetData("BL_Master", "F2:N");
-    projects = [
-      ...new Set(
-        data
-          .filter((row) => !["ยกเลิก", "ไม่อนุมัติ"].includes((row[8] || "").trim()))
-          .map((row) => row[0])
-          .filter(Boolean)
-      ),
-    ].sort();
-  } catch {
-    projects = [];
-  }
+  const data = await getSheetData("Project_Master", "A2:D");
+  const readiness = buildSystemReadiness();
+  const projects = ["ส่วนกลาง", ...new Set(data.map((row) => row[0]).filter(Boolean))].sort();
 
   return (
     <div className="space-y-6">
@@ -26,7 +16,11 @@ export default async function ExpenseUploadPage() {
           อัปโหลดสลิปเพื่อให้ AI อ่านข้อมูลอัตโนมัติ หรือกรอกข้อมูลด้วยตนเอง
         </p>
       </div>
-      <UploadForm projects={projects} />
+      <div className="grid gap-2">
+        <ReadinessNotice title="รูปสลิป" readiness={readiness.expenseImage} />
+        <ReadinessNotice title="OCR" readiness={readiness.expenseOcr} />
+      </div>
+      <UploadForm projects={projects} readiness={readiness} />
     </div>
   );
 }

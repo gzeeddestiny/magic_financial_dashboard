@@ -1,4 +1,5 @@
-import { getProjectProfitability, getProjectFilterOptions, type DateRange } from "@/actions/dashboard";
+import { getProjectProfitability, getProjectFilterOptions } from "@/actions/dashboard";
+import type { DateRange } from "@/lib/financial";
 import { ProjectsView } from "@/components/dashboard/projects-view";
 
 export default async function ProjectsPage({
@@ -27,8 +28,8 @@ export default async function ProjectsPage({
 
       <ProjectsView
         data={projects}
-        types={filterOptions.types}
-        pms={filterOptions.pms}
+        types={[...new Set(projects.map((project) => project.projectType))]}
+        pms={filterOptions.managers}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ArAgingBucket } from "@/types";
 
@@ -9,11 +9,12 @@ const bucketColors: Record<string, string> = {
   "31-60 วัน": "oklch(0.8 0.15 85)",
   "61-90 วัน": "oklch(0.75 0.15 55)",
   ">90 วัน": "oklch(0.65 0.2 25)",
+  "ไม่ทราบกำหนด": "oklch(0.6 0.02 285)",
 };
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (!active || !payload?.[0]) return null;
-  const d = payload[0].payload;
+const CustomTooltip = ({ active, payload }: Partial<TooltipContentProps>) => {
+  const d = payload?.[0]?.payload as ArAgingBucket | undefined;
+  if (!active || !d) return null;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{d.bucket}</p>
@@ -36,7 +37,7 @@ export function ArAgingChart({ data }: { data: ArAgingBucket[] }) {
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 700, height: 300 }}>
             <BarChart data={data} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.25 0.02 285)" />
               <XAxis dataKey="bucket" tick={{ fontSize: 14, fill: "oklch(0.65 0.01 285)" }} />

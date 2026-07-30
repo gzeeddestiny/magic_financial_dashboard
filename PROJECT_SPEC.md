@@ -1,5 +1,7 @@
 # MAGIC Financial Dashboard — Project Specification
 
+> เอกสารนี้เป็น specification รุ่นเดิมและเก็บไว้เป็นประวัติ อ้างอิงการเปิดระบบจาก `README.md`, `SYSTEM_OPERATIONS_MANUAL_TH.md` และ `RELEASE_STATUS.md` เท่านั้น หากข้อมูลขัดกันให้เอกสาร Release มีผลเหนือกว่า
+
 > **In-house Project** สำหรับ Marketing Agency
 > ระบบ Dashboard แสดงสถานะทางการเงิน สำหรับ CEO / CFO
 
@@ -19,7 +21,7 @@
                              │
 ┌──────────────┐             │
 │  สลิป / ใบเสร็จ │────▶ AI OCR ────▶ เพิ่มรายจ่าย
-│  (รูปภาพ)      │     (Gemini)     + เก็บไฟล์ Drive
+│  (รูปภาพ)      │   (OpenRouter)    + เก็บไฟล์ Drive
 └──────────────┘
 ```
 
@@ -33,9 +35,9 @@
 | UI Components | shadcn/ui (Card, Table, Badge, etc.) | latest |
 | Database | Google Sheets API v4 | |
 | File Storage | Google Drive API v3 | |
-| AI / OCR | Google Gemini 2.0 Flash | |
+| AI / OCR | OpenRouter (`OPENROUTER_MODEL`) | |
 | Auth | NextAuth.js (Google OAuth) | |
-| Automation | Vercel Cron + Google Calendar + Google Tasks | |
+| Automation | Vercel Cron + Google Calendar + Google Chat DM | |
 | Hosting | Vercel | |
 
 ---
@@ -79,6 +81,9 @@ Spreadsheet ID: `1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI`
 | D | จำนวนเงิน | number | ยอดรวมที่จ่ายจริง (บาท) |
 | E | รายละเอียด | string | คำอธิบายสั้นๆ เช่น "ค่าโฆษณา FB เดือน ม.ค." |
 | F | รูปสลิป | URL | Link Google Drive ของรูปสลิป/ใบเสร็จ |
+| G | Expense_ID | string | รหัสถาวรที่ผูกกับ `Accounting_Documents`; ซ่อน/ป้องกันและห้ามแก้หรือใช้ซ้ำ |
+
+ข้อมูลรับ–จ่าย, VAT/WHT และสถานะเอกสารเก็บในทะเบียนกลาง `Accounting_Documents`; กำหนดส่ง/ยื่นเก็บใน `Accounting_Compliance`; ประวัติเก็บใน `Accounting_Activity_Log` เมื่อรายการ OUT ถูก `CLOSED` Dashboard ใช้ต้นทุนก่อน VAT บวกเฉพาะ VAT ที่เครดิตไม่ได้ มิฉะนั้นใช้ยอดเดิมใน Expenses D พร้อมคำเตือน
 
 **Category List (หมวดหมู่ที่ใช้ได้):**
 
@@ -147,14 +152,14 @@ Spreadsheet ID: `1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI`
 
 **Flow:**
 1. User อัพโหลดรูปสลิป/ใบเสร็จ ผ่านฟอร์มบน Web App
-2. **Gemini 2.0 Flash** วิเคราะห์รูปและสกัดข้อมูล:
+2. **OpenRouter** ใช้โมเดลที่กำหนดใน `OPENROUTER_MODEL` วิเคราะห์รูปและสกัดข้อมูล:
    - วันที่ → `วันที่` (col A)
    - จำนวนเงิน → `จำนวนเงิน` (col D)
    - หมวดหมู่ → `หมวดหมู่` (col C) — AI เลือกจาก Category List
    - คำอธิบาย → `รายละเอียด` (col E)
 3. User ตรวจสอบ + เลือกโปรเจค + กด Submit
-4. ระบบ **อัพโหลดรูปไป Google Drive** (แยกโฟลเดอร์ตาม ปี/เดือน/วัน)
-5. ระบบ **Append ข้อมูลลง Google Sheet** tab `Expenses`
+4. ระบบ **อัพโหลดรูปไป restricted Google Drive** (แยกโฟลเดอร์ตาม AP/ปี/เดือน/วัน)
+5. ระบบ **Append ข้อมูลลง Google Sheet** tab `Expenses` พร้อม `Expense_ID`
 
 **Google Drive Folder Structure:**
 ```
@@ -176,8 +181,8 @@ Spreadsheet ID: `1YHlqwraqAWj_ypKx0PUyLKYOBn4oQgsDJc9CK28_SyI`
 1. **Vercel Cron** ทำงานทุกวัน (ตรวจสอบ `Invoice_Installments`)
 2. หาใบแจ้งหนี้ที่ Status = `Pending` และ Due Date ภายใน 3 วันข้างหน้า
 3. สร้าง **Google Calendar Event** (พร้อม Meet link) ส่งให้ทีม
-4. สร้าง **Google Task** ใน Task List "แจ้งเก็บเงิน"
-5. อัพเดต `Reminder_Sent` = `TRUE` ใน Sheet
+4. ส่ง **Google Chat DM** แยกทุกอีเมลใน `REMINDER_EMAILS`
+5. อัปเดต `Reminder_Sent` เมื่อ Calendar และ Chat DM ทุกผู้รับสำเร็จ
 
 ### 3.3 🔐 Authentication
 
@@ -404,8 +409,8 @@ Per Project:
 | Sheets API (CRUD) | `src/lib/google/sheets.ts` | ✅ |
 | Drive Upload | `src/lib/google/drive.ts` | ✅ |
 | Calendar Event | `src/lib/google/calendar.ts` | ✅ |
-| Google Tasks | `src/lib/google/tasks.ts` | ✅ |
-| AI OCR (Gemini) | `src/lib/ai/ocr.ts` | ✅ |
+| Google Chat DM | `src/lib/google/chat.ts` | ✅ โค้ดพร้อมรอตั้งค่า Chat app/recipient spaces |
+| AI OCR (OpenRouter) | `src/lib/ai/ocr.ts` | ✅ |
 | OCR API Route | `src/app/api/ocr/route.ts` | ✅ |
 | Submit Expense Action | `src/actions/expenses.ts` | ✅ |
 | Installments Action | `src/actions/installments.ts` | ✅ |

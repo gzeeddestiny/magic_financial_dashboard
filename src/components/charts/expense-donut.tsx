@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, type TooltipContentProps } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ExpenseByCategory } from "@/types";
 
@@ -15,9 +15,9 @@ const COLORS = [
   "oklch(0.5 0.08 285)",  // muted purple
 ];
 
-const CustomTooltip = ({ active, payload }: any) => {
-  if (!active || !payload?.[0]) return null;
-  const d = payload[0].payload;
+const CustomTooltip = ({ active, payload }: Partial<TooltipContentProps>) => {
+  const d = payload?.[0]?.payload as ExpenseByCategory | undefined;
+  if (!active || !d) return null;
   return (
     <div className="glass-card rounded-lg px-4 py-3 shadow-xl border border-border">
       <p className="text-base font-semibold">{d.category}</p>
@@ -38,7 +38,7 @@ export function ExpenseDonutChart({ data }: { data: ExpenseByCategory[] }) {
       <CardContent>
         <div className="flex items-center gap-6">
           <div className="h-[250px] w-[250px] shrink-0 relative">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 250, height: 250 }}>
               <PieChart>
                 <Pie
                   data={data}

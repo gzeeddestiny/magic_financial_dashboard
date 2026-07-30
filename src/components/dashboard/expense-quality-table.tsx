@@ -1,0 +1,7 @@
+import type { DataQualityIssue } from "@/types";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export function ExpenseQualityTable({ issues }: { issues: DataQualityIssue[] }) {
+  return <Card className="glass-card"><CardHeader><CardTitle className="text-lg">รายการข้อมูลรายจ่ายที่ต้องตรวจ (ปี 2026)</CardTitle><p className="text-sm text-muted-foreground">แสดงเลขแถวเพื่อให้ทีมแก้ใน Sheet เอง รายการซ้ำยังไม่ถูกตัดออก</p></CardHeader><CardContent>{issues.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">ไม่พบปัญหา</p> : <Table><TableHeader><TableRow><TableHead>ระดับ</TableHead><TableHead>แถว</TableHead><TableHead>ประเภท</TableHead><TableHead>รายละเอียด</TableHead><TableHead className="text-right">ยอด</TableHead></TableRow></TableHeader><TableBody>{issues.map((issue, index) => <TableRow key={`${issue.code}-${issue.row}-${index}`}><TableCell className={issue.severity === "critical" ? "font-semibold text-red-700" : "text-amber-700"}>{issue.severity === "critical" ? "FAIL" : "WARN"}</TableCell><TableCell>{issue.row ?? "-"}</TableCell><TableCell>{issue.code}</TableCell><TableCell>{issue.message}</TableCell><TableCell className="text-right">{issue.amount === undefined ? "-" : `฿${issue.amount.toLocaleString()}`}</TableCell></TableRow>)}</TableBody></Table>}</CardContent></Card>;
+}
