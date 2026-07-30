@@ -103,6 +103,53 @@ export interface NetCashOutlook {
   inflow: number;      // pending installments due this month
   fixedCost: number;   // fixed costs from Fixed_Costs tab
   net: number;         // inflow - fixedCost
+  inflowItems: NetCashOutlookInflowItem[];
+  fixedCostItems: NetCashOutlookFixedCostItem[];
+}
+
+export interface NetCashOutlookInflowItem {
+  projectName: string;
+  clientName: string;
+  blNumber: string;
+  amount: number;
+  dueDateISO: string;
+}
+
+export interface NetCashOutlookFixedCostItem {
+  category: string;
+  amount: number;
+  recurring: boolean;
+}
+
+export interface RevenueRecognitionPoint {
+  monthKey: string;            // "YYYY-MM"
+  month: string;               // Thai short label e.g. "พ.ค. 26"
+  recognizedRevenue: number;   // evenly recognized always-on revenue
+  fixedCost: number;           // fixed costs from Fixed_Costs tab
+  netAfterFixedCost: number;   // recognizedRevenue - fixedCost
+  projectCount: number;        // always-on projects recognized in this month
+  projects: RevenueRecognitionProjectContribution[];
+}
+
+export interface RevenueRecognitionProjectContribution {
+  projectName: string;
+  recognizedRevenue: number;
+}
+
+export interface RevenueRecognitionBreakdownRow {
+  projectName: string;
+  recognitionPeriod: string;
+  projectValue: number;
+  monthlyRecognition: number;
+  recognizedInSelectedPeriod: number;
+  monthsCounted: number;
+  totalRecognitionMonths: number;
+  status: string;
+}
+
+export interface RevenueRecognitionData {
+  points: RevenueRecognitionPoint[];
+  breakdown: RevenueRecognitionBreakdownRow[];
 }
 
 export interface ExpenseByCategory {

@@ -108,6 +108,7 @@
 | `Cash_Balance` | ยอดเงินสดรายเดือน | A=เดือน, B=ยอด |
 | `Budget` | งบประมาณตามหมวดหมู่ | A=หมวดหมู่, B=งบ |
 | `Fixed_Costs` | ค่าใช้จ่ายคงที่ | — |
+| `Revenue_Recognition_Rules` | override การรับรู้รายได้ always-on | A=Project_Name, B=Recognition_Type, C=Start_Month, D=End_Month |
 | `QT_Master` | ใบเสนอราคา (13 col) | M=สถานะ (อนุมัติ/ไม่อนุมัติ) |
 | `Project_Master` | รายการโปรเจกต์ใน Expenses col B | รองรับค่าใช้จ่ายก่อนเปิด BL |
 
@@ -171,6 +172,18 @@
 - เปิด Sheet → tab **`Budget`**
 - A=หมวดหมู่, B=งบประมาณรายเดือน
 - **สำคัญ:** ชื่อหมวดหมู่ต้องตรงกับใน Expenses (เช่น "Media" ไม่ใช่ "Media Buying")
+
+### G. ตั้งค่า Revenue Recognition
+- ระบบ auto-detect งาน always-on จากชื่อโปรเจกต์ใน `QT_Master` col E เช่น `MAGIC x Chic Curtains Mar-Aug 2026`
+- ยอดที่ใช้กระจายรายเดือนมาจาก `QT_Master` col H เฉพาะสถานะ `ดำเนินการแล้ว`, `แบ่งจ่าย`, `อนุมัติ`
+- Chart เทียบกับ `Fixed_Costs`: A ว่าง = recurring ทุกเดือน, A เป็น `YYYY-MM` = ลงเฉพาะเดือนนั้น, C = Amount
+- Table ใต้ chart แจกแจงรายโปรเจกต์: project value, monthly recognition, recognized amount ใน period picker, และจำนวนเดือนที่ overlap
+- ถ้าโปรเจกต์ชื่อซ้ำ ระบบใช้แถวแรกที่สถานะนับได้ตามลำดับใน Sheet เท่านั้น
+- ถ้าต้อง override ให้เพิ่มแถวใน `Revenue_Recognition_Rules`:
+  - A: Project_Name
+  - B: `always_on` หรือ `one_time`
+  - C-D: Start_Month / End_Month แบบ `YYYY-MM`
+  - E: ไม่ใช้แล้ว (ยอดหลักต้องมาจาก `QT_Master` col H)
 
 ---
 

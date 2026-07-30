@@ -1,18 +1,23 @@
-import { getArAging, getArInstallments, getCashFlowKpis, getDataHealth, getNetCashOutlook } from "@/actions/dashboard";
+import { getArAging, getArInstallments, getCashFlowKpis, getDataHealth, getNetCashOutlook, getRevenueRecognitionData } from "@/actions/dashboard";
+import type { DateRange } from "@/lib/financial";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DataHealthCard } from "@/components/dashboard/data-health";
 import { ArAgingChart } from "@/components/charts/ar-aging";
 import { NetCashOutlookChart } from "@/components/charts/net-cash-outlook";
+import { RevenueRecognitionChart } from "@/components/charts/revenue-recognition";
+import { RevenueRecognitionBreakdownTable } from "@/components/charts/revenue-recognition-breakdown";
 import { ArInstallmentTable } from "@/components/dashboard/ar-installment-table";
 import { formatCurrency } from "@/lib/format";
 import { Clock, FileWarning, Flame, Landmark } from "lucide-react";
 import { buildSystemReadiness } from "@/lib/readiness";
 import { ReadinessNotice } from "@/components/dashboard/readiness-notice";
 
-export default async function CashFlowPage() {
+export default async function CashFlowPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const sp = await searchParams;
+  const range: DateRange | undefined = sp.from && sp.to ? { from: sp.from, to: sp.to } : undefined;
   const readiness = buildSystemReadiness();
-  const [kpis, arAging, netCashOutlook, receivables, health] = await Promise.all([
-    getCashFlowKpis(), getArAging(), getNetCashOutlook(), getArInstallments(), getDataHealth(),
+  const [kpis, arAging, netCashOutlook, receivables, health, revenueRecognition] = await Promise.all([
+    getCashFlowKpis(), getArAging(), getNetCashOutlook(), getArInstallments(), getDataHealth(), getRevenueRecognitionData(range),
   ]);
   return (
     <div className="space-y-8">
@@ -26,6 +31,8 @@ export default async function CashFlowPage() {
         <KpiCard title="Outstanding A/R" value={`฿${formatCurrency(kpis.outstandingAR)}`} icon={<FileWarning className="h-5 w-5" />} variant={kpis.outstandingAR > 0 ? "warning" : "profit"} info="BL gross ลบ collected gross ที่อ้างเลข BL ตรงกัน" />
       </div>
       <ArAgingChart data={arAging} />
+      <RevenueRecognitionChart data={revenueRecognition.points} />
+      <RevenueRecognitionBreakdownTable data={revenueRecognition.breakdown} />
       <NetCashOutlookChart data={netCashOutlook} />
       <ArInstallmentTable data={receivables} reminderReadiness={readiness.manualReminder} />
     </div>

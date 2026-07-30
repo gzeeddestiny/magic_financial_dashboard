@@ -1,6 +1,7 @@
 "use server";
 
 import { getFinancialSnapshot } from "@/lib/financial-data";
+import { getSheetData } from "@/lib/google/sheets";
 import {
   computeAnomalies,
   computeArAging,
@@ -13,6 +14,10 @@ import {
   computeProjects,
   type DateRange,
 } from "@/lib/financial";
+import {
+  buildRevenueRecognitionData,
+  extendRevenueRecognitionRangeToData,
+} from "@/lib/revenue-recognition";
 
 export async function getKpiData(range?: DateRange) {
   return computeKpis(await getFinancialSnapshot(), range);
@@ -64,6 +69,26 @@ export async function getDataPeriodInfo() {
 
 export async function getNetCashOutlook() {
   return computeNetCashOutlook(await getFinancialSnapshot());
+}
+
+export async function getRevenueRecognitionData(range?: DateRange) {
+  const [snapshot, qtMaster, rules, fixedCosts] = await Promise.all([
+    getFinancialSnapshot(),
+    getSheetData("QT_Master", "A2:M"),
+    getSheetData("Revenue_Recognition_Rules", "A2:F").catch(() => []),
+    getSheetData("Fixed_Costs", "A2:C"),
+  ]);
+  const visibleRange = extendRevenueRecognitionRangeToData(
+    qtMaster,
+    rules,
+    range || snapshot.period.ytd,
+    fixedCosts,
+  );
+  return buildRevenueRecognitionData(qtMaster, rules, visibleRange, fixedCosts);
+}
+
+export async function getRevenueRecognition(range?: DateRange) {
+  return (await getRevenueRecognitionData(range)).points;
 }
 
 export async function getDataHealth() {

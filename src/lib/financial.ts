@@ -88,6 +88,7 @@ interface BudgetRecord {
 
 interface FixedCostRecord {
   month: string;
+  category: string;
   amount: number;
 }
 
@@ -339,6 +340,7 @@ function normalize(raw: RawFinancialData) {
 
   const fixedCosts: FixedCostRecord[] = raw.fixedCosts.map((row) => ({
     month: (row[0] || "").trim(),
+    category: (row[1] || "Fixed Cost").trim(),
     amount: parseNumber(row[2]),
   }));
 
@@ -719,8 +721,22 @@ export function computeAnomalies(snapshot: FinancialSnapshot, selected?: DateRan
 export function computeNetCashOutlook(snapshot: FinancialSnapshot, today = new Date()): NetCashOutlook[] {
   const months = Array.from({ length: 6 }, (_, index) => getMonthKey(new Date(today.getFullYear(), today.getMonth() + index, 1)));
   return months.map((month) => {
-    const inflow = snapshot.receivables.reduce((sum, row) => sum + (row.status !== "Paid" && row.dueDateISO?.startsWith(month) ? row.outstandingAmount : 0), 0);
-    const fixedCost = snapshot.fixedCosts.reduce((sum, row) => sum + (!row.month || row.month === month ? row.amount : 0), 0);
-    return { month: thaiMonth(month), monthKey: month, inflow, fixedCost, net: inflow - fixedCost };
+    const inflowItems = snapshot.receivables
+      .filter((row) => row.status !== "Paid" && row.dueDateISO?.startsWith(month))
+      .map((row) => ({
+        projectName: row.projectName,
+        clientName: row.clientName,
+        blNumber: row.blNumber,
+        amount: row.outstandingAmount,
+        dueDateISO: row.dueDateISO!,
+      }))
+      .sort((a, b) => b.amount - a.amount || a.projectName.localeCompare(b.projectName));
+    const fixedCostItems = snapshot.fixedCosts
+      .filter((row) => !row.month || row.month === month)
+      .map((row) => ({ category: row.category, amount: row.amount, recurring: !row.month }))
+      .sort((a, b) => b.amount - a.amount || a.category.localeCompare(b.category));
+    const inflow = inflowItems.reduce((sum, row) => sum + row.amount, 0);
+    const fixedCost = fixedCostItems.reduce((sum, row) => sum + row.amount, 0);
+    return { month: thaiMonth(month), monthKey: month, inflow, fixedCost, net: inflow - fixedCost, inflowItems, fixedCostItems };
   });
 }
