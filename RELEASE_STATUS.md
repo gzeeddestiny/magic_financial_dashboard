@@ -1,6 +1,6 @@
 # Release status
 
-อัปเดต 2026-07-30 (Asia/Bangkok)
+อัปเดต 2026-07-31 (Asia/Bangkok)
 
 ## คำตัดสิน
 
@@ -35,6 +35,7 @@ Acceptance test ของทะเบียนกลางบน Staging ผ่�
 - n8n รุ่น 2.23.3 รองรับ Project เฉพาะ Enterprise ใน instance นี้ จึงนำเข้า `MAGIC - Google Chat Expense Intake (INACTIVE SCAFFOLD)` ไว้ใน Personal ตามแผนสำรอง
 - Workflow n8n ยังไม่ Published และยังไม่ผูก credential หรือแตะข้อมูลจริง
 - Production dependency audit ไม่มี critical แล้ว; ยังมี advisory ของ PostCSS ที่ฝังมากับ Next.js และยังไม่มี safe fix จาก npm โดยไม่ downgrade framework
+- ได้รับและตรวจ ภ.พ.20 แล้ว: MAGIC จด VAT ตั้งแต่ `2025-12-19`; ยังขาดรอบปีบัญชี อีเมลสำนักงานบัญชี และการยืนยัน VAT/WHT ต่อรายการ
 
 ## Blocker ที่เจ้าของระบบ/ฝ่ายบัญชีต้องทำ
 
